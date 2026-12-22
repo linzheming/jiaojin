@@ -10,17 +10,23 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,13 +41,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -59,16 +64,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -78,18 +92,26 @@ import com.example.myapplication.R
 import com.example.myapplication.alert.ActiveAlert
 import com.example.myapplication.alert.AlertModes
 import com.example.myapplication.ui.theme.AlertRedDeep
-import com.example.myapplication.ui.theme.BrandTealDark
+import com.example.myapplication.ui.theme.AmberWarning
+import com.example.myapplication.ui.theme.GlassBorder
+import com.example.myapplication.ui.theme.GlassSurface
+import com.example.myapplication.ui.theme.InkBackground
+import com.example.myapplication.ui.theme.InkTextPrimary
+import com.example.myapplication.ui.theme.InkTextSecondary
+import com.example.myapplication.ui.theme.InkTextTertiary
+import com.example.myapplication.ui.theme.Mint
+import com.example.myapplication.ui.theme.MintDeep
+import com.example.myapplication.ui.theme.MintDim
+import com.example.myapplication.ui.theme.MintOn
+import com.example.myapplication.ui.theme.MintSoft
+import com.example.myapplication.ui.theme.MintStrong
 
 private val AlertGradient = Brush.linearGradient(
-    listOf(Color(0xFFE5484D), Color(0xFFB42318)),
+    listOf(Color(0xFFE5484D), Color(0xFF8F160F)),
 )
 
-private val BrandGradient = Brush.linearGradient(
-    listOf(Color(0xFF11786E), Color(0xFF083F3A)),
-)
-
-private val GuardOffGradient = Brush.linearGradient(
-    listOf(Color(0xFF3F5F5B), Color(0xFF223A37)),
+private val MintButtonGradient = Brush.linearGradient(
+    listOf(Mint, MintStrong),
 )
 
 @Composable
@@ -239,62 +261,97 @@ private fun HomeScreen(
 ) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = InkBackground,
     ) { innerPadding ->
-        LazyColumn(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .imePadding(),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .background(InkBackground),
         ) {
-            uiState.activeAlert?.let { alert ->
-                item { ActiveAlertCard(alert = alert, onStop = onStopAlert) }
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .drawBehind {
+                        val w = size.width
+                        val h = size.height
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0x2E6FE3CF), Color.Transparent),
+                                center = Offset(w * 0.5f, -h * 0.03f),
+                                radius = w * 1.15f,
+                            ),
+                        )
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0x1F188C80), Color.Transparent),
+                                center = Offset(w * 1.08f, h * 0.38f),
+                                radius = w * 0.85f,
+                            ),
+                        )
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0x14FF5A4F), Color.Transparent),
+                                center = Offset(-w * 0.1f, h * 0.84f),
+                                radius = w * 0.8f,
+                            ),
+                        )
+                    },
+            )
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .imePadding(),
+                contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 10.dp, bottom = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                uiState.activeAlert?.let { alert ->
+                    item { ActiveAlertCard(alert = alert, onStop = onStopAlert) }
+                }
+
+                item { AppHeader(uiState) }
+
+                item {
+                    GuardHero(
+                        uiState = uiState,
+                        onGuardToggle = onGuardToggle,
+                        onTestAlert = onTestAlert,
+                    )
+                }
+
+                item {
+                    AlertMethodsSection(
+                        modes = uiState.alertModes,
+                        onSoundChange = onSoundToggle,
+                        onVibrationChange = onVibrationToggle,
+                        onFlashChange = onFlashToggle,
+                    )
+                }
+
+                item {
+                    KeywordCard(
+                        keywords = uiState.keywords,
+                        keywordInput = keywordInput,
+                        keywordError = keywordError,
+                        onKeywordInputChange = onKeywordInputChange,
+                        onAddKeyword = onAddKeyword,
+                        onRemoveKeyword = onRemoveKeyword,
+                    )
+                }
+
+                item {
+                    PermissionCard(
+                        uiState = uiState,
+                        permissionNotice = permissionNotice,
+                        onRequestSmsPermission = onRequestSmsPermission,
+                        onRequestNotificationPermission = onRequestNotificationPermission,
+                        onOpenSmsSettings = onOpenSmsSettings,
+                        onOpenNotificationSettings = onOpenNotificationSettings,
+                    )
+                }
+
+                item { FooterNotes() }
             }
-
-            item { AppHeader(uiState) }
-
-            item {
-                GuardCard(
-                    uiState = uiState,
-                    onGuardToggle = onGuardToggle,
-                    onTestAlert = onTestAlert,
-                )
-            }
-
-            item {
-                AlertMethodsCard(
-                    modes = uiState.alertModes,
-                    onSoundChange = onSoundToggle,
-                    onVibrationChange = onVibrationToggle,
-                    onFlashChange = onFlashToggle,
-                )
-            }
-
-            item {
-                PermissionCard(
-                    uiState = uiState,
-                    permissionNotice = permissionNotice,
-                    onRequestSmsPermission = onRequestSmsPermission,
-                    onRequestNotificationPermission = onRequestNotificationPermission,
-                    onOpenSmsSettings = onOpenSmsSettings,
-                    onOpenNotificationSettings = onOpenNotificationSettings,
-                )
-            }
-
-            item {
-                KeywordCard(
-                    keywords = uiState.keywords,
-                    keywordInput = keywordInput,
-                    keywordError = keywordError,
-                    onKeywordInputChange = onKeywordInputChange,
-                    onAddKeyword = onAddKeyword,
-                    onRemoveKeyword = onRemoveKeyword,
-                )
-            }
-
-            item { FooterNotes() }
         }
     }
 }
@@ -303,75 +360,96 @@ private fun HomeScreen(
 private fun AppHeader(uiState: HomeUiState) {
     val running = uiState.guardEnabled && uiState.serviceRunning
     val pillText: String
-    val pillContainer: Color
     val pillContent: Color
+    val pillContainer: Color
+    val pillBorder: Color
     when {
         running -> {
             pillText = "守护中"
-            pillContainer = MaterialTheme.colorScheme.primaryContainer
-            pillContent = MaterialTheme.colorScheme.onPrimaryContainer
+            pillContent = Mint.copy(alpha = 0.92f)
+            pillContainer = Mint.copy(alpha = 0.08f)
+            pillBorder = Mint.copy(alpha = 0.30f)
         }
         uiState.guardEnabled -> {
             pillText = "未运行"
-            pillContainer = MaterialTheme.colorScheme.errorContainer
-            pillContent = MaterialTheme.colorScheme.onErrorContainer
+            pillContent = AmberWarning
+            pillContainer = AmberWarning.copy(alpha = 0.10f)
+            pillBorder = AmberWarning.copy(alpha = 0.35f)
         }
         else -> {
             pillText = "未开启"
-            pillContainer = MaterialTheme.colorScheme.surfaceVariant
-            pillContent = MaterialTheme.colorScheme.onSurfaceVariant
+            pillContent = InkTextSecondary
+            pillContainer = Color(0x0DFFFFFF)
+            pillBorder = Color(0x26FFFFFF)
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.ic_brand_logo),
-                contentDescription = null,
-                modifier = Modifier.size(54.dp),
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.ic_brand_logo),
+            contentDescription = null,
+            modifier = Modifier.size(46.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.app_name),
+                fontSize = 21.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.5.sp,
+                color = InkTextPrimary,
             )
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    StatusPill(text = pillText, containerColor = pillContainer, contentColor = pillContent)
-                }
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = "关键字短信 · 即时提醒",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = "关键字短信 · 即时提醒",
+                fontSize = 11.5.sp,
+                letterSpacing = 0.5.sp,
+                color = InkTextSecondary,
+            )
         }
-        Text(
-            text = "收到含关键字的短信时，立即按设定方式响铃、震动或闪烁闪光灯，直到你手动停止。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        StatusPill(
+            text = pillText,
+            contentColor = pillContent,
+            containerColor = pillContainer,
+            borderColor = pillBorder,
         )
     }
 }
 
 @Composable
-private fun StatusPill(text: String, containerColor: Color, contentColor: Color) {
-    Surface(shape = CircleShape, color = containerColor) {
+private fun StatusPill(
+    text: String,
+    contentColor: Color,
+    containerColor: Color,
+    borderColor: Color,
+) {
+    Surface(
+        shape = CircleShape,
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+    ) {
         Row(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier
-                    .size(6.dp)
-                    .background(contentColor, CircleShape),
-            )
+                modifier = Modifier.size(11.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier
+                        .size(11.dp)
+                        .background(contentColor.copy(alpha = 0.22f), CircleShape),
+                )
+                Box(
+                    Modifier
+                        .size(6.dp)
+                        .background(contentColor, CircleShape),
+                )
+            }
             Spacer(Modifier.width(5.dp))
             Text(
                 text = text,
@@ -385,11 +463,13 @@ private fun StatusPill(text: String, containerColor: Color, contentColor: Color)
 
 @Composable
 private fun ActiveAlertCard(alert: ActiveAlert, onStop: () -> Unit) {
+    val shape = RoundedCornerShape(24.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(AlertGradient),
+            .clip(shape)
+            .background(AlertGradient)
+            .border(1.dp, Color.White.copy(alpha = 0.16f), shape),
     ) {
         Column(
             modifier = Modifier.padding(22.dp),
@@ -498,296 +578,377 @@ private fun AlertMetaRow(label: String, value: String) {
 }
 
 @Composable
-private fun GuardCard(
+private fun GuardHero(
     uiState: HomeUiState,
     onGuardToggle: (Boolean) -> Unit,
     onTestAlert: () -> Unit,
 ) {
-    val statusText = when {
-        !uiState.guardEnabled -> "守护未开启"
-        uiState.serviceRunning -> "守护运行中"
-        else -> "守护未运行"
+    val running = uiState.guardEnabled && uiState.serviceRunning
+    val ringLabel = when {
+        running -> "守护中"
+        uiState.guardEnabled -> "未运行"
+        else -> "未开启"
     }
-    val dotColor = when {
-        !uiState.guardEnabled -> Color(0xFFCBD5E1)
-        uiState.serviceRunning -> Color(0xFF4ADE80)
-        else -> Color(0xFFFBBF24)
+    val ringCaption = when {
+        running -> "短信守护运行中"
+        uiState.guardEnabled -> "正在尝试恢复守护"
+        else -> "点击圆环开启守护"
     }
-    val gradient = if (uiState.guardEnabled) BrandGradient else GuardOffGradient
+    val ringMain = when {
+        running -> Mint
+        uiState.guardEnabled -> AmberWarning
+        else -> Color(0xFF7F9C97)
+    }
+    val ringStrong = when {
+        running -> MintStrong
+        uiState.guardEnabled -> Color(0xFFD97706)
+        else -> Color(0xFF4A6663)
+    }
+    val ringDeep = when {
+        running -> MintDeep
+        uiState.guardEnabled -> Color(0xFF5A3A08)
+        else -> Color(0xFF243735)
+    }
+    val ringFade = ringMain.copy(alpha = 0.16f)
+    val ringBrush = Brush.sweepGradient(
+        0f to ringMain,
+        0.42f to ringStrong,
+        0.70f to ringDeep,
+        0.86f to ringFade,
+        1f to ringFade,
+    )
+    val glowColor = if (uiState.guardEnabled) ringMain else Color(0xFF7F9C97)
+    val metaText = when {
+        running -> "前台服务 · 持续到手动停止"
+        uiState.guardEnabled -> "守护服务未在运行"
+        else -> "开启后保持低优先级常驻通知"
+    }
+    val ringEnabled = uiState.keywords.isNotEmpty()
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(gradient),
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(
-            modifier = Modifier.padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        Text(
+            text = "后台守护",
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 3.sp,
+            color = MintDim,
+        )
+        Spacer(Modifier.height(10.dp))
+        Box(
+            modifier = Modifier
+                .size(196.dp)
+                .clip(CircleShape)
+                .clickable(
+                    enabled = ringEnabled,
+                    role = Role.Switch,
+                    onClick = { onGuardToggle(!uiState.guardEnabled) },
+                )
+                .semantics {
+                    stateDescription = if (uiState.guardEnabled) "已开启" else "已关闭"
+                },
+            contentAlignment = Alignment.Center,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier
-                                .size(8.dp)
-                                .background(dotColor, CircleShape),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = statusText,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Color.White.copy(alpha = 0.92f),
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = "后台短信守护",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
+            Canvas(Modifier.fillMaxSize()) {
+                val stroke = 5.5.dp.toPx()
+                val inset = 11.dp.toPx() + stroke / 2f
+                val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
+                val arcTopLeft = Offset(inset, inset)
+                // 外圈柔光
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0f to Color.Transparent,
+                            0.58f to Color.Transparent,
+                            0.72f to glowColor.copy(alpha = 0.20f),
+                            0.86f to glowColor.copy(alpha = 0.07f),
+                            1f to Color.Transparent,
+                        ),
+                        center = center,
+                        radius = size.minDimension / 2f,
+                    ),
+                    radius = size.minDimension / 2f,
+                    center = center,
+                )
+                drawArc(
+                    color = Color(0x14FFFFFF),
+                    startAngle = 0f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    topLeft = arcTopLeft,
+                    size = arcSize,
+                    style = Stroke(stroke),
+                )
+                rotate(130f) {
+                    drawArc(
+                        brush = ringBrush,
+                        startAngle = 0f,
+                        sweepAngle = 312f,
+                        useCenter = false,
+                        topLeft = arcTopLeft,
+                        size = arcSize,
+                        style = Stroke(stroke, cap = StrokeCap.Round),
                     )
                 }
-                Switch(
-                    checked = uiState.guardEnabled,
-                    onCheckedChange = onGuardToggle,
-                    enabled = uiState.keywords.isNotEmpty(),
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = BrandTealDark,
-                        checkedTrackColor = Color(0xFFA7F3D0),
-                        uncheckedThumbColor = Color(0xFFE2ECEA),
-                        uncheckedTrackColor = Color.White.copy(alpha = 0.18f),
-                        uncheckedBorderColor = Color.White.copy(alpha = 0.45f),
-                        disabledCheckedThumbColor = Color(0xFF6B8F88),
-                        disabledCheckedTrackColor = Color.White.copy(alpha = 0.16f),
-                        disabledUncheckedThumbColor = Color.White.copy(alpha = 0.45f),
-                        disabledUncheckedTrackColor = Color.White.copy(alpha = 0.1f),
-                        disabledUncheckedBorderColor = Color.White.copy(alpha = 0.2f),
-                    ),
-                )
             }
-            Text(
-                text = "开启后保持一条低优先级常驻通知，在锁屏和后台也能可靠提醒。",
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.78f),
-            )
-            if (uiState.keywords.isEmpty()) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_car),
+                    contentDescription = null,
+                    tint = ringMain,
+                    modifier = Modifier.size(38.dp),
+                )
+                Spacer(Modifier.height(5.dp))
                 Text(
-                    text = "请至少添加一个关键字后再开启守护。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFFFFD6A5),
+                    text = ringLabel,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.5.sp,
+                    color = InkTextPrimary,
                 )
-            }
-            if (uiState.guardEnabled && !uiState.serviceRunning) {
+                Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "守护服务未运行，正在尝试恢复；如未恢复可关闭后重新开启。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFFFFD6A5),
+                    text = ringCaption,
+                    fontSize = 10.5.sp,
+                    letterSpacing = 0.6.sp,
+                    color = MintDim,
                 )
             }
-            HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(
                 onClick = onTestAlert,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                modifier = Modifier.height(34.dp),
+                shape = CircleShape,
+                border = BorderStroke(1.dp, Mint.copy(alpha = 0.28f)),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = Mint.copy(alpha = 0.07f),
+                    contentColor = MintSoft,
+                ),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
                 Icon(
-                    painter = painterResource(id = R.drawable.ic_flash),
+                    painter = painterResource(id = R.drawable.ic_volume_up),
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(14.dp),
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(5.dp))
                 Text(
                     text = "测试提醒",
-                    style = MaterialTheme.typography.titleSmall,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
+            Spacer(Modifier.width(10.dp))
             Text(
-                text = "无需等待短信即可验证所选提醒方式，以及三种停止方式。",
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.65f),
+                text = metaText,
+                fontSize = 11.sp,
+                color = InkTextTertiary,
             )
         }
+        if (uiState.keywords.isEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "请至少添加一个关键字后再开启守护。",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFFFFD6A5),
+                textAlign = TextAlign.Center,
+            )
+        }
+        if (uiState.guardEnabled && !uiState.serviceRunning) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "守护服务未运行，正在尝试恢复；如未恢复可关闭后重新开启。",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFFFFD6A5),
+                textAlign = TextAlign.Center,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "无需等待短信即可验证所选提醒方式，以及三种停止方式。",
+            fontSize = 11.sp,
+            color = InkTextTertiary.copy(alpha = 0.8f),
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
 @Composable
-private fun SectionHeader(
-    iconRes: Int,
+private fun SectionHeading(
     title: String,
-    subtitle: String,
-    containerColor: Color,
-    iconTint: Color,
+    hint: String? = null,
+    subtitle: String? = null,
 ) {
-    Row(verticalAlignment = Alignment.Top) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(containerColor),
-            contentAlignment = Alignment.Center,
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                painter = painterResource(id = iconRes),
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(21.dp),
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
+                color = InkTextPrimary,
             )
-            Spacer(Modifier.height(2.dp))
+            if (hint != null) {
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = hint,
+                    fontSize = 11.sp,
+                    color = InkTextTertiary,
+                )
+            }
+        }
+        if (subtitle != null) {
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 11.5.sp,
+                lineHeight = 17.sp,
+                color = InkTextSecondary,
             )
         }
     }
 }
 
 @Composable
-private fun AppCard(content: @Composable () -> Unit) {
-    Card(
+private fun GlassCard(content: @Composable ColumnScope.() -> Unit) {
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        shape = RoundedCornerShape(22.dp),
+        color = GlassSurface,
+        border = BorderStroke(1.dp, GlassBorder),
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
+            modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            content()
-        }
+            content = content,
+        )
     }
 }
 
 @Composable
-private fun AlertMethodsCard(
+private fun AlertMethodsSection(
     modes: AlertModes,
     onSoundChange: (Boolean) -> Unit,
     onVibrationChange: (Boolean) -> Unit,
     onFlashChange: (Boolean) -> Unit,
 ) {
     val enabledCount = listOf(modes.sound, modes.vibration, modes.flash).count { it }
-    AppCard {
-        SectionHeader(
-            iconRes = R.drawable.ic_volume_up,
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionHeading(
             title = "提醒方式",
+            hint = "可同时开启",
             subtitle = "默认全部开启，至少保留一种；修改后将在下一次提醒生效。",
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            iconTint = MaterialTheme.colorScheme.primary,
         )
-        AlertModeRow(
-            iconRes = R.drawable.ic_volume_up,
-            title = "声音",
-            description = "以最大闹钟音量循环播放提示音",
-            checked = modes.sound,
-            enabled = !modes.sound || enabledCount > 1,
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            iconTint = MaterialTheme.colorScheme.primary,
-            onCheckedChange = onSoundChange,
-        )
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        AlertModeRow(
-            iconRes = R.drawable.ic_vibration,
-            title = "振动",
-            description = "循环震动直到手动停止",
-            checked = modes.vibration,
-            enabled = !modes.vibration || enabledCount > 1,
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            iconTint = MaterialTheme.colorScheme.secondary,
-            onCheckedChange = onVibrationChange,
-        )
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        AlertModeRow(
-            iconRes = R.drawable.ic_flash,
-            title = "闪光灯闪烁",
-            description = "提醒期间循环闪烁后置闪光灯（需设备支持）",
-            checked = modes.flash,
-            enabled = !modes.flash || enabledCount > 1,
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            iconTint = MaterialTheme.colorScheme.tertiary,
-            onCheckedChange = onFlashChange,
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            ModeTile(
+                iconRes = R.drawable.ic_volume_up,
+                title = "声音提醒",
+                description = "高音量响铃",
+                checked = modes.sound,
+                enabled = !modes.sound || enabledCount > 1,
+                onCheckedChange = onSoundChange,
+            )
+            ModeTile(
+                iconRes = R.drawable.ic_vibration,
+                title = "振动提醒",
+                description = "持续振动",
+                checked = modes.vibration,
+                enabled = !modes.vibration || enabledCount > 1,
+                onCheckedChange = onVibrationChange,
+            )
+            ModeTile(
+                iconRes = R.drawable.ic_flash,
+                title = "闪光灯闪烁",
+                description = "后置闪光灯",
+                checked = modes.flash,
+                enabled = !modes.flash || enabledCount > 1,
+                onCheckedChange = onFlashChange,
+            )
+        }
     }
 }
 
 @Composable
-private fun AlertModeRow(
+private fun RowScope.ModeTile(
     iconRes: Int,
     title: String,
     description: String,
     checked: Boolean,
     enabled: Boolean,
-    containerColor: Color,
-    iconTint: Color,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    Row(
+    val shape = RoundedCornerShape(20.dp)
+    Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .weight(1f)
+            .fillMaxHeight()
+            .clip(shape)
+            .background(GlassSurface)
+            .border(1.dp, GlassBorder, shape)
             .clickable(
                 enabled = enabled,
                 role = Role.Switch,
                 onClick = { onCheckedChange(!checked) },
             )
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(13.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(if (enabled) containerColor else containerColor.copy(alpha = 0.5f)),
+                .size(34.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Mint.copy(alpha = if (enabled) 0.10f else 0.05f)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painter = painterResource(id = iconRes),
                 contentDescription = null,
-                tint = if (enabled) iconTint else iconTint.copy(alpha = 0.5f),
-                modifier = Modifier.size(22.dp),
+                tint = Color(0xFF9CE5D9).copy(alpha = if (enabled) 1f else 0.4f),
+                modifier = Modifier.size(18.dp),
             )
         }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-            )
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = title,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = InkTextPrimary.copy(alpha = if (enabled) 1f else 0.45f),
+            maxLines = 1,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = description,
+            fontSize = 11.sp,
+            color = InkTextSecondary.copy(alpha = if (enabled) 1f else 0.45f),
+            maxLines = 1,
+        )
+        Spacer(Modifier.height(12.dp))
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             enabled = enabled,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+                checkedThumbColor = Color.White,
+                checkedTrackColor = MintStrong,
+                checkedBorderColor = Color.Transparent,
+                uncheckedThumbColor = Color(0xFF8CA29F),
+                uncheckedTrackColor = Color(0x14FFFFFF),
+                uncheckedBorderColor = Color(0x33FFFFFF),
+                disabledCheckedThumbColor = Color(0xFF6E8481),
+                disabledCheckedTrackColor = Color(0xFF1E3B38),
+                disabledCheckedBorderColor = Color.Transparent,
+                disabledUncheckedThumbColor = Color(0xFF4A5D5B),
+                disabledUncheckedTrackColor = Color(0x0AFFFFFF),
+                disabledUncheckedBorderColor = Color(0x14FFFFFF),
             ),
         )
     }
@@ -802,13 +963,10 @@ private fun PermissionCard(
     onOpenSmsSettings: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
 ) {
-    AppCard {
-        SectionHeader(
-            iconRes = R.drawable.ic_key,
+    GlassCard {
+        SectionHeading(
             title = "权限",
             subtitle = "用于后台监听短信与展示提醒通知",
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            iconTint = MaterialTheme.colorScheme.secondary,
         )
         PermissionRow(
             title = "接收短信",
@@ -817,7 +975,7 @@ private fun PermissionCard(
             onRequest = onRequestSmsPermission,
             onOpenSettings = onOpenSmsSettings,
         )
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(color = Color(0x12FFFFFF))
         PermissionRow(
             title = "通知",
             description = "用于显示常驻通知、提醒通知与停止按钮",
@@ -851,7 +1009,7 @@ private fun PermissionCard(
             Text(
                 text = "提示：若系统不再弹出授权框，请点击“设置”手动开启短信权限。",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = InkTextSecondary,
             )
         }
     }
@@ -872,39 +1030,63 @@ private fun PermissionRow(
         Column(Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = InkTextPrimary,
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 11.5.sp,
+                color = InkTextSecondary,
             )
-            Spacer(Modifier.height(6.dp))
-            StatusPill(
-                text = if (granted) "已授权" else "未授权",
-                containerColor = if (granted) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.errorContainer,
-                contentColor = if (granted) MaterialTheme.colorScheme.onPrimaryContainer
-                else MaterialTheme.colorScheme.onErrorContainer,
-            )
+            Spacer(Modifier.height(7.dp))
+            if (granted) {
+                StatusPill(
+                    text = "已授权",
+                    contentColor = Mint,
+                    containerColor = Mint.copy(alpha = 0.10f),
+                    borderColor = Mint.copy(alpha = 0.24f),
+                )
+            } else {
+                StatusPill(
+                    text = "未授权",
+                    contentColor = Color(0xFFFF9E95),
+                    containerColor = Color(0xFFFF5A4F).copy(alpha = 0.12f),
+                    borderColor = Color(0xFFFF5A4F).copy(alpha = 0.28f),
+                )
+            }
         }
         if (!granted) {
             Button(
                 onClick = onRequest,
-                modifier = Modifier.height(38.dp),
+                modifier = Modifier
+                    .height(36.dp)
+                    .background(MintButtonGradient, RoundedCornerShape(10.dp)),
                 shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.Transparent,
+                    contentColor = MintOn,
+                ),
+                elevation = null,
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text("授权", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    text = "授权",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
         TextButton(
             onClick = onOpenSettings,
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
         ) {
-            Text("设置", style = MaterialTheme.typography.labelLarge)
+            Text(
+                text = "设置",
+                style = MaterialTheme.typography.labelLarge,
+                color = MintSoft,
+            )
         }
     }
 }
@@ -919,13 +1101,11 @@ private fun KeywordCard(
     onAddKeyword: () -> Unit,
     onRemoveKeyword: (String) -> Unit,
 ) {
-    AppCard {
-        SectionHeader(
-            iconRes = R.drawable.ic_sms,
+    GlassCard {
+        SectionHeading(
             title = "提醒关键字",
+            hint = "命中任意一个即提醒",
             subtitle = "短信内容包含任意一个关键字就会触发提醒，不区分英文大小写。",
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            iconTint = MaterialTheme.colorScheme.primary,
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -941,14 +1121,40 @@ private fun KeywordCard(
                 isError = keywordError != null,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { onAddKeyword() }),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = InkTextPrimary,
+                    unfocusedTextColor = InkTextPrimary,
+                    focusedContainerColor = Color(0x0AFFFFFF),
+                    unfocusedContainerColor = Color(0x0AFFFFFF),
+                    errorContainerColor = Color(0x0AFFFFFF),
+                    cursorColor = Mint,
+                    errorCursorColor = MaterialTheme.colorScheme.error,
+                    focusedBorderColor = MintStrong,
+                    unfocusedBorderColor = Color(0x26FFFFFF),
+                    errorBorderColor = MaterialTheme.colorScheme.error,
+                    focusedLabelColor = Mint,
+                    unfocusedLabelColor = MintDim,
+                    errorLabelColor = MaterialTheme.colorScheme.error,
+                ),
             )
             Button(
                 onClick = onAddKeyword,
-                modifier = Modifier.height(52.dp),
+                modifier = Modifier
+                    .height(52.dp)
+                    .background(MintButtonGradient, RoundedCornerShape(14.dp)),
                 shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.Transparent,
+                    contentColor = MintOn,
+                ),
+                elevation = null,
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
             ) {
-                Text("添加", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    text = "添加",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
         keywordError?.let {
@@ -971,8 +1177,9 @@ private fun KeywordCard(
             ) {
                 keywords.forEach { keyword ->
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0x0EFFFFFF),
+                        border = BorderStroke(1.dp, Color(0x17FFFFFF)),
                     ) {
                         Row(
                             modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
@@ -981,7 +1188,8 @@ private fun KeywordCard(
                             Text(
                                 text = keyword,
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFFD6E7E4),
                             )
                             Spacer(Modifier.width(4.dp))
                             Box(
@@ -994,7 +1202,7 @@ private fun KeywordCard(
                                 Icon(
                                     painter = painterResource(id = R.drawable.ic_close),
                                     contentDescription = "删除 $keyword",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = Color(0xFF6F8784),
                                     modifier = Modifier.size(15.dp),
                                 )
                             }
@@ -1016,28 +1224,30 @@ private fun FooterNotes() {
             Icon(
                 painter = painterResource(id = R.drawable.ic_info),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
+                tint = InkTextSecondary,
+                modifier = Modifier.size(15.dp),
             )
             Spacer(Modifier.width(6.dp))
             Text(
                 text = "使用说明",
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = InkTextSecondary,
             )
         }
         Text(
             text = "开启守护后会保留一条低优先级常驻通知，这是系统要求在后台持续监听的方式。\n" +
                 "部分手机系统会限制后台服务，若提醒失效，请在系统设置中允许自启动并关闭省电限制。\n" +
                 "短信内容只用于本次提醒，不会保存或上传。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f),
+            fontSize = 11.5.sp,
+            lineHeight = 18.sp,
+            color = InkTextTertiary.copy(alpha = 0.9f),
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(2.dp))
         Text(
-            text = "挪车提醒 · 本地运行",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            text = "本地运行 · 数据不上传",
+            fontSize = 10.5.sp,
+            letterSpacing = 0.6.sp,
+            color = Color(0xFF566C69),
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
