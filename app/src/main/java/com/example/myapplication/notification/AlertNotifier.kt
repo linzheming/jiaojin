@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import com.example.myapplication.MainActivity
 import com.example.myapplication.R
 import com.example.myapplication.alert.ActiveAlert
+import com.example.myapplication.alert.ScreenFlashActivity
 import com.example.myapplication.service.GuardService
 
 object AlertNotifier {
@@ -31,6 +32,7 @@ object AlertNotifier {
     private const val REQUEST_OPEN_GUARD = 100
     private const val REQUEST_OPEN_ALERT = 101
     private const val REQUEST_STOP_ALERT = 102
+    private const val REQUEST_FULL_SCREEN_ALERT = 103
 
     fun createChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -107,6 +109,7 @@ object AlertNotifier {
         context: Context,
         alert: ActiveAlert,
         fallback: Boolean = false,
+        fullScreen: Boolean = false,
     ): Notification {
         val openIntent = PendingIntent.getActivity(
             context,
@@ -146,6 +149,21 @@ object AlertNotifier {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setColor(ContextCompat.getColor(context, R.color.alert_red))
 
+        if (fullScreen) {
+            val fullScreenIntent = Intent(context, ScreenFlashActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val fullScreenPendingIntent = PendingIntent.getActivity(
+                context,
+                REQUEST_FULL_SCREEN_ALERT,
+                fullScreenIntent,
+                pendingFlags(),
+            )
+            builder.setFullScreenIntent(fullScreenPendingIntent, true)
+        }
+
         if (fallback) {
             builder
                 .setSubText(sender)
@@ -162,12 +180,16 @@ object AlertNotifier {
         return builder.build()
     }
 
-    fun notifyAlert(context: Context, alert: ActiveAlert) {
-        notify(context, ID_ALERT, buildAlertNotification(context, alert))
+    fun notifyAlert(context: Context, alert: ActiveAlert, fullScreen: Boolean = false) {
+        notify(context, ID_ALERT, buildAlertNotification(context, alert, fullScreen = fullScreen))
     }
 
-    fun notifyFallback(context: Context, alert: ActiveAlert) {
-        notify(context, ID_FALLBACK, buildAlertNotification(context, alert, fallback = true))
+    fun notifyFallback(context: Context, alert: ActiveAlert, fullScreen: Boolean = false) {
+        notify(
+            context,
+            ID_FALLBACK,
+            buildAlertNotification(context, alert, fallback = true, fullScreen = fullScreen),
+        )
     }
 
     fun cancelLowPriorityAlerts(context: Context) {

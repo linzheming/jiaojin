@@ -4,6 +4,7 @@ data class AlertModes(
     val sound: Boolean = true,
     val vibration: Boolean = true,
     val flash: Boolean = true,
+    val screenFlash: Boolean = true,
 ) {
-    val anyEnabled: Boolean get() = sound || vibration || flash
+    val anyEnabled: Boolean get() = sound || vibration || flash || screenFlash
 }

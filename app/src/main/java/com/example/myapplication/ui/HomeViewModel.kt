@@ -2,7 +2,9 @@ package com.example.myapplication.ui
 
 import android.Manifest
 import android.app.Application
+import android.app.NotificationManager
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
@@ -22,6 +24,7 @@ import kotlinx.coroutines.launch
 data class PermissionState(
     val smsGranted: Boolean = false,
     val notificationsGranted: Boolean = false,
+    val fullScreenIntentGranted: Boolean = true,
 )
 
 data class HomeUiState(
@@ -32,6 +35,7 @@ data class HomeUiState(
     val activeAlert: ActiveAlert? = null,
     val smsPermissionGranted: Boolean = false,
     val notificationsGranted: Boolean = false,
+    val fullScreenIntentGranted: Boolean = true,
     val loaded: Boolean = false,
 )
 
@@ -53,6 +57,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             activeAlert = activeAlert,
             smsPermissionGranted = permissionState.smsGranted,
             notificationsGranted = permissionState.notificationsGranted,
+            fullScreenIntentGranted = permissionState.fullScreenIntentGranted,
             loaded = true,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
@@ -79,6 +84,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setFlashEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsStore.setFlashEnabled(enabled) }
+    }
+
+    fun setScreenFlashEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setScreenFlashEnabled(enabled) }
     }
 
     fun enableGuard() {
@@ -119,6 +128,15 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 ContextCompat.checkSelfPermission(app, Manifest.permission.READ_SMS) ==
                 PackageManager.PERMISSION_GRANTED
         val notificationsGranted = NotificationManagerCompat.from(app).areNotificationsEnabled()
-        return PermissionState(smsGranted = smsGranted, notificationsGranted = notificationsGranted)
+        val fullScreenIntentGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            app.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == true
+        } else {
+            true
+        }
+        return PermissionState(
+            smsGranted = smsGranted,
+            notificationsGranted = notificationsGranted,
+            fullScreenIntentGranted = fullScreenIntentGranted,
+        )
     }
 }

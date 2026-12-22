@@ -49,7 +49,7 @@ class GuardService : Service() {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                Intent.ACTION_SCREEN_OFF, Intent.ACTION_SCREEN_ON -> {
+                Intent.ACTION_SCREEN_OFF -> {
                     if (AlertStatus.activeAlert.value != null) {
                         stopAlert()
                     }
@@ -90,12 +90,22 @@ class GuardService : Service() {
                     triggeredAt = System.currentTimeMillis(),
                 )
                 alertJob?.cancel()
-                if (guarding) {
-                    startForeground(AlertNotifier.ID_GUARD, AlertNotifier.buildGuardNotification(this))
-                } else {
-                    startForeground(AlertNotifier.ID_ALERT, AlertNotifier.buildAlertNotification(this, alert))
+                serviceScope.launch {
+                    val modes = settingsStore.snapshot().modes
+                    if (guarding) {
+                        startForeground(AlertNotifier.ID_GUARD, AlertNotifier.buildGuardNotification(this@GuardService))
+                    } else {
+                        startForeground(
+                            AlertNotifier.ID_ALERT,
+                            AlertNotifier.buildAlertNotification(
+                                this@GuardService,
+                                alert,
+                                fullScreen = modes.screenFlash,
+                            ),
+                        )
+                    }
+                    presentAlert(alert)
                 }
-                presentAlert(alert)
             }
             ACTION_STOP_ALERT -> stopAlert()
         }
@@ -119,7 +129,12 @@ class GuardService : Service() {
     private fun startGuard() {
         guarding = true
         startForeground(AlertNotifier.ID_GUARD, AlertNotifier.buildGuardNotification(this))
-        AlertStatus.activeAlert.value?.let { AlertNotifier.notifyAlert(this, it) }
+        AlertStatus.activeAlert.value?.let { alert ->
+            serviceScope.launch {
+                val modes = settingsStore.snapshot().modes
+                AlertNotifier.notifyAlert(this@GuardService, alert, modes.screenFlash)
+            }
+        }
         startSmsObserver()
     }
 
@@ -162,7 +177,7 @@ class GuardService : Service() {
             }
         }
         if (guarding) {
-            AlertNotifier.notifyAlert(this, alert)
+            AlertNotifier.notifyAlert(this, alert, modes.screenFlash)
         }
     }
 
@@ -211,7 +226,6 @@ class GuardService : Service() {
         if (screenReceiverRegistered) return
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
-            addAction(Intent.ACTION_SCREEN_ON)
         }
         // SCREEN_ON/OFF 是系统受保护广播；导出注册以确保 Android 13+ 上仍能收到。
         ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_EXPORTED)

@@ -238,10 +238,12 @@ fun HomeRoute(viewModel: HomeViewModel = viewModel()) {
         onSoundToggle = viewModel::setSoundEnabled,
         onVibrationToggle = viewModel::setVibrationEnabled,
         onFlashToggle = viewModel::setFlashEnabled,
+        onScreenFlashToggle = viewModel::setScreenFlashEnabled,
         onRequestSmsPermission = onRequestSmsPermission,
         onRequestNotificationPermission = onRequestNotificationPermission,
         onOpenSmsSettings = { openAppDetails(context) },
         onOpenNotificationSettings = { openNotificationSettings(context) },
+        onOpenFullScreenSettings = { openFullScreenIntentSettings(context) },
         onOpenBackgroundSettings = { openBackgroundSettings(context) },
         onStopAlert = viewModel::stopAlert,
         onTestAlert = viewModel::testAlert,
@@ -261,10 +263,12 @@ private fun HomeScreen(
     onSoundToggle: (Boolean) -> Unit,
     onVibrationToggle: (Boolean) -> Unit,
     onFlashToggle: (Boolean) -> Unit,
+    onScreenFlashToggle: (Boolean) -> Unit,
     onRequestSmsPermission: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onOpenSmsSettings: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
+    onOpenFullScreenSettings: () -> Unit,
     onOpenBackgroundSettings: () -> Unit,
     onStopAlert: () -> Unit,
     onTestAlert: () -> Unit,
@@ -335,6 +339,7 @@ private fun HomeScreen(
                         onSoundChange = onSoundToggle,
                         onVibrationChange = onVibrationToggle,
                         onFlashChange = onFlashToggle,
+                        onScreenFlashChange = onScreenFlashToggle,
                     )
                 }
 
@@ -357,6 +362,7 @@ private fun HomeScreen(
                         onRequestNotificationPermission = onRequestNotificationPermission,
                         onOpenSmsSettings = onOpenSmsSettings,
                         onOpenNotificationSettings = onOpenNotificationSettings,
+                        onOpenFullScreenSettings = onOpenFullScreenSettings,
                         onOpenBackgroundSettings = onOpenBackgroundSettings,
                     )
                 }
@@ -847,8 +853,9 @@ private fun AlertMethodsSection(
     onSoundChange: (Boolean) -> Unit,
     onVibrationChange: (Boolean) -> Unit,
     onFlashChange: (Boolean) -> Unit,
+    onScreenFlashChange: (Boolean) -> Unit,
 ) {
-    val enabledCount = listOf(modes.sound, modes.vibration, modes.flash).count { it }
+    val enabledCount = listOf(modes.sound, modes.vibration, modes.flash, modes.screenFlash).count { it }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionHeading(
             title = "提醒方式",
@@ -877,6 +884,13 @@ private fun AlertMethodsSection(
                 enabled = !modes.vibration || enabledCount > 1,
                 onCheckedChange = onVibrationChange,
             )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             ModeTile(
                 iconRes = R.drawable.ic_flash,
                 title = "闪光灯闪烁",
@@ -884,6 +898,14 @@ private fun AlertMethodsSection(
                 checked = modes.flash,
                 enabled = !modes.flash || enabledCount > 1,
                 onCheckedChange = onFlashChange,
+            )
+            ModeTile(
+                iconRes = R.drawable.ic_screen_flash,
+                title = "亮屏闪烁",
+                description = "锁屏亮屏提示",
+                checked = modes.screenFlash,
+                enabled = !modes.screenFlash || enabledCount > 1,
+                onCheckedChange = onScreenFlashChange,
             )
         }
     }
@@ -973,6 +995,7 @@ private fun PermissionCard(
     onRequestNotificationPermission: () -> Unit,
     onOpenSmsSettings: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
+    onOpenFullScreenSettings: () -> Unit,
     onOpenBackgroundSettings: () -> Unit,
 ) {
     GlassCard {
@@ -996,7 +1019,42 @@ private fun PermissionCard(
             onOpenSettings = onOpenNotificationSettings,
         )
         HorizontalDivider(color = Color(0x12FFFFFF))
+        PermissionRow(
+            title = "锁屏亮屏",
+            description = "锁屏收到短信时点亮屏幕并闪烁提醒（全屏通知）",
+            granted = uiState.fullScreenIntentGranted,
+            onRequest = onOpenFullScreenSettings,
+            onOpenSettings = onOpenFullScreenSettings,
+        )
+        HorizontalDivider(color = Color(0x12FFFFFF))
         BackgroundSettingsRow(onOpenSettings = onOpenBackgroundSettings)
+        if (uiState.alertModes.screenFlash && !uiState.fullScreenIntentGranted) {
+            Text(
+                text = "未允许全屏通知时，锁屏提醒会降级为普通高优先级通知，不会自动亮屏闪烁。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        if (uiState.alertModes.screenFlash && isXiaomiDevice()) {
+            val context = LocalContext.current
+            Column {
+                Text(
+                    text = "小米 / HyperOS 还需允许“后台弹出界面”和“锁屏显示”，否则锁屏时可能只亮屏、不显示闪烁界面。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkTextSecondary,
+                )
+                TextButton(
+                    onClick = { openMiuiPermissions(context) },
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+                ) {
+                    Text(
+                        text = "打开小米权限管理",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MintSoft,
+                    )
+                }
+            }
+        }
         if (uiState.guardEnabled && !uiState.notificationsGranted) {
             Surface(
                 color = MaterialTheme.colorScheme.errorContainer,
@@ -1294,6 +1352,29 @@ private fun openAppDetails(context: Context) {
     }
 }
 
+private fun isXiaomiDevice(): Boolean =
+    Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true) ||
+        Build.BRAND.equals("Xiaomi", ignoreCase = true)
+
+private fun openMiuiPermissions(context: Context) {
+    val intent = Intent()
+        .setComponent(
+            ComponentName(
+                "com.miui.securitycenter",
+                "com.miui.permcenter.permissions.PermissionsEditorActivity",
+            ),
+        )
+        .putExtra("extra_pkgname", context.packageName)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        openAppDetails(context)
+    } catch (_: SecurityException) {
+        openAppDetails(context)
+    }
+}
+
 private fun openBackgroundSettings(context: Context) {
     val autostartIntent = Intent().setComponent(
         ComponentName(
@@ -1308,6 +1389,23 @@ private fun openBackgroundSettings(context: Context) {
     } catch (_: SecurityException) {
         openAppDetails(context)
     }
+}
+
+private fun openFullScreenIntentSettings(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        try {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                    Uri.parse("package:${context.packageName}"),
+                ),
+            )
+            return
+        } catch (_: ActivityNotFoundException) {
+        } catch (_: SecurityException) {
+        }
+    }
+    openNotificationSettings(context)
 }
 
 private fun openNotificationSettings(context: Context) {

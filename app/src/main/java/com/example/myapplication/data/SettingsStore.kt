@@ -68,6 +68,10 @@ class SettingsStore(context: Context) {
         appContext.dataStore.edit { prefs -> prefs[FLASH_ENABLED] = enabled }
     }
 
+    suspend fun setScreenFlashEnabled(enabled: Boolean) {
+        appContext.dataStore.edit { prefs -> prefs[SCREEN_FLASH_ENABLED] = enabled }
+    }
+
     private fun parseSettings(prefs: Preferences): GuardSettings = GuardSettings(
         guardEnabled = prefs[GUARD_ENABLED] ?: false,
         keywords = parseKeywords(prefs[KEYWORDS]),
@@ -75,6 +79,7 @@ class SettingsStore(context: Context) {
             sound = prefs[SOUND_ENABLED] ?: true,
             vibration = prefs[VIBRATION_ENABLED] ?: true,
             flash = prefs[FLASH_ENABLED] ?: true,
+            screenFlash = prefs[SCREEN_FLASH_ENABLED] ?: true,
         ),
     )
 
@@ -103,5 +108,6 @@ class SettingsStore(context: Context) {
         private val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
         private val VIBRATION_ENABLED = booleanPreferencesKey("vibration_enabled")
         private val FLASH_ENABLED = booleanPreferencesKey("flash_enabled")
+        private val SCREEN_FLASH_ENABLED = booleanPreferencesKey("screen_flash_enabled")
     }
 }

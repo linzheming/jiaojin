@@ -43,9 +43,9 @@ class SmsReceiver : BroadcastReceiver() {
                 try {
                     appContext.startService(serviceIntent)
                 } catch (_: IllegalStateException) {
-                    postFallback(appContext, sender, body, matched)
+                    postFallback(appContext, sender, body, matched, settings.modes.screenFlash)
                 } catch (_: SecurityException) {
-                    postFallback(appContext, sender, body, matched)
+                    postFallback(appContext, sender, body, matched, settings.modes.screenFlash)
                 }
             } finally {
                 pendingResult.finish()
@@ -53,7 +53,13 @@ class SmsReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun postFallback(context: Context, sender: String, body: String, matched: List<String>) {
+    private fun postFallback(
+        context: Context,
+        sender: String,
+        body: String,
+        matched: List<String>,
+        screenFlash: Boolean,
+    ) {
         AlertNotifier.createChannels(context)
         AlertNotifier.notifyFallback(
             context,
@@ -63,6 +69,7 @@ class SmsReceiver : BroadcastReceiver() {
                 matchedKeywords = matched,
                 triggeredAt = System.currentTimeMillis(),
             ),
+            fullScreen = screenFlash,
         )
     }
 }

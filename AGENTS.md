@@ -43,6 +43,7 @@
   2. `GuardService` 在具备 `READ_SMS` 时注册 `ContentObserver` 监听 `Telephony.Sms.CONTENT_URI` 兜底。
 - 短信权限同时依赖 `RECEIVE_SMS` 和 `READ_SMS`，修改权限逻辑时需同步更新 `HomeViewModel`、`HomeScreen` 与 `AndroidManifest.xml`。
 - 小米/HyperOS 上需要自启动并设置“省电策略 = 无限制”，否则后台进程可能被 Greezer 冻结，导致短信广播被拦截、`ContentObserver` 回调延迟到打开 App 后才执行。
+- 锁屏亮屏闪烁依赖 `USE_FULL_SCREEN_INTENT` 全屏通知；小米/HyperOS 还需允许“后台弹出界面”（`MIUIOP 10021`）和“锁屏显示”（`MIUIOP 10020`），否则会点亮屏幕但被锁屏覆盖或 Activity 启动被拒绝。
 - 兜底监听通过收件箱 `_id` 和 `date` 记录基线，新增检测条件为 `_id > ? OR date > ?`，避免删除短信后 `_id` 复用造成漏检；修改查询逻辑时注意保留该行为。
 - `GuardService` 使用 `foregroundServiceType="specialUse"`，通知 ID 约定：`1001` 守护常驻通知、`1002` 提醒通知、`1003` 降级通知。
 - 不要在正式代码中保留临时 `Log.e` 等调试日志；MIUI 对三方应用 `Log.d` 有抑制。

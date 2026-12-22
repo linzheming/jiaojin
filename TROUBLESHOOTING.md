@@ -23,6 +23,7 @@
 | 收到短信要手动打开 App 才报警 | MIUI Greezer 冻结后台进程，导致广播被拦截、`ContentObserver` 回调挂起 | 将“省电策略”设为“无限制”，并验证后台可立即报警 |
 | 双卡是否都能监控 | 广播接收器未按 SIM 卡过滤 | 任一张启用的 SIM 卡收到短信都可触发，但受系统后台策略影响 |
 | 调试日志在真机看不到 | MIUI 抑制三方应用 `Log.d` | 排查时临时使用 `Log.e`，最终代码已移除临时日志 |
+| 锁屏闪烁只亮屏不显示界面 | MIUI 拦截全屏通知启动 Activity 及锁屏显示 | 允许全屏通知、`MIUIOP 10021`（后台弹出界面）和 `MIUIOP 10020`（锁屏显示）后正常 |
 
 ## 详细记录
 
@@ -272,14 +273,64 @@ MIUI 对第三方应用的 `Log.d` 有抑制。
 
 ---
 
+### 10. 锁屏亮屏闪烁只亮屏、不显示闪烁界面
+
+**现象**
+
+熄屏状态下收到关键词短信后，提醒通知 `id=1002` 能触发，设备也会被点亮，但锁屏界面保持不变，没有显示 `ScreenFlashActivity` 红白闪烁界面。
+
+**排查证据**
+
+- 通知记录最初出现 `FSI_REQUESTED_BUT_DENIED`，`USE_FULL_SCREEN_INTENT` 的 UID AppOps 为 `ignore`。
+- 放行全屏通知后，日志出现 MIUI 权限拦截：
+
+```text
+MIUILOG- Permission Denied Activity : PendingIntent{... startActivity} pkg : com.example.myapplication
+```
+
+- 应用 AppOps 中 `MIUIOP(10021)`（后台弹出界面）的 `rejectTime` 与全屏通知触发时间一致。
+- 放行 `10021` 后屏幕可以点亮、`ScreenFlashActivity` 也被拉起，但锁屏仍覆盖在上方：
+
+```text
+mCurrentFocus=Window{... NotificationShade}
+MIUILOG- Show when locked PermissionDenied pkg : com.example.myapplication
+```
+
+- 再放行 `MIUIOP(10020)`（锁屏显示）后，锁屏上正常显示闪烁界面：
+
+```text
+mCurrentFocus=Window{... com.example.myapplication/com.example.myapplication.alert.ScreenFlashActivity}
+mWakefulness=Awake
+```
+
+**处理**
+
+- Android 14+ 需允许应用使用全屏通知（应用内“锁屏亮屏”权限项可跳转系统设置）。
+- 小米 / HyperOS 还需在小米权限管理中允许“后台弹出界面”和“锁屏显示”，应用权限卡片已提供“打开小米权限管理”入口。
+
+命令行排查时可临时授予：
+
+```bash
+adb shell appops set --uid com.example.myapplication USE_FULL_SCREEN_INTENT allow
+adb shell appops set com.example.myapplication 10021 allow
+adb shell appops set com.example.myapplication 10020 allow
+```
+
+**验证**
+
+真机熄屏并显示锁屏时插入含“立即驶离”的短信，设备自动亮屏并显示红白交替闪烁提醒界面，点击“停止提醒”后通知 `id=1002` 被清除。
+
+---
+
 ## 真机验证清单
 
 1. 安装 APK 后确认已授予 `RECEIVE_SMS`、`READ_SMS`、`POST_NOTIFICATIONS`。
 2. 在系统设置中开启自启动，将省电策略设为“无限制”。
-3. 打开应用并启动守护，确认常驻通知 `id=1001` 存在。
-4. 将应用切到后台，模拟或真实发送含关键词短信。
-5. 确认提醒通知 `id=1002` 出现、响铃/震动/闪光正常，且无需打开 App。
-6. 测试后停止提醒，删除测试短信，恢复 shell 的 `WRITE_SMS` AppOps 为 `ignore`。
+3. 锁屏闪烁提醒需允许全屏通知；小米 / HyperOS 还要允许“后台弹出界面”和“锁屏显示”。
+4. 打开应用并启动守护，确认常驻通知 `id=1001` 存在。
+5. 将应用切到后台，模拟或真实发送含关键词短信。
+6. 确认提醒通知 `id=1002` 出现、响铃/震动/闪光正常，且无需打开 App；熄屏锁屏时能自动亮屏并显示闪烁界面。
+7. 测试后停止提醒，删除测试短信，恢复 shell 的 `WRITE_SMS` AppOps 为 `ignore`。
 
 ## 关键日志关键字
 
@@ -290,6 +341,11 @@ recordFrozen
 background->idle
 ChangedNoRestrictAppsList
 CameraService: Torch for camera id 0
+FSI_REQUESTED_BUT_DENIED
+Permission Denied Activity
+Show when locked PermissionDenied
+MIUIOP(10020)
+MIUIOP(10021)
 ```
 
 ## 经验总结
