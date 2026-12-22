@@ -113,8 +113,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun readPermissions(): PermissionState {
         val app = getApplication<Application>()
-        val smsGranted = ContextCompat.checkSelfPermission(app, Manifest.permission.RECEIVE_SMS) ==
-            PackageManager.PERMISSION_GRANTED
+        val smsGranted =
+            ContextCompat.checkSelfPermission(app, Manifest.permission.RECEIVE_SMS) ==
+                PackageManager.PERMISSION_GRANTED &&
+                ContextCompat.checkSelfPermission(app, Manifest.permission.READ_SMS) ==
+                PackageManager.PERMISSION_GRANTED
         val notificationsGranted = NotificationManagerCompat.from(app).areNotificationsEnabled()
         return PermissionState(smsGranted = smsGranted, notificationsGranted = notificationsGranted)
     }

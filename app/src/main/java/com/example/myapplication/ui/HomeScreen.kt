@@ -2,6 +2,7 @@ package com.example.myapplication.ui
 
 import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -129,7 +130,9 @@ fun HomeRoute(viewModel: HomeViewModel = viewModel()) {
         contract = ActivityResultContracts.RequestMultiplePermissions(),
     ) { result ->
         viewModel.refreshPermissions()
-        val smsGrantedNow = result[Manifest.permission.RECEIVE_SMS] ?: uiState.smsPermissionGranted
+        val smsGrantedNow =
+            (result[Manifest.permission.RECEIVE_SMS] ?: uiState.smsPermissionGranted) &&
+                (result[Manifest.permission.READ_SMS] ?: uiState.smsPermissionGranted)
         if (pendingEnable) {
             pendingEnable = false
             if (smsGrantedNow) {
@@ -138,7 +141,7 @@ fun HomeRoute(viewModel: HomeViewModel = viewModel()) {
             } else {
                 permissionNotice = "未授予短信权限，无法开启守护。"
             }
-        } else if (result[Manifest.permission.RECEIVE_SMS] == false) {
+        } else if (result[Manifest.permission.RECEIVE_SMS] == false || result[Manifest.permission.READ_SMS] == false) {
             permissionNotice = "短信权限未授予。如系统不再弹出授权框，请点击“设置”手动开启。"
         }
     }
@@ -172,7 +175,10 @@ fun HomeRoute(viewModel: HomeViewModel = viewModel()) {
             permissionNotice = "请先添加至少一个关键字后再开启守护。"
         } else {
             val missingPermissions = buildList {
-                if (!uiState.smsPermissionGranted) add(Manifest.permission.RECEIVE_SMS)
+                if (!uiState.smsPermissionGranted) {
+                    add(Manifest.permission.RECEIVE_SMS)
+                    add(Manifest.permission.READ_SMS)
+                }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !uiState.notificationsGranted) {
                     add(Manifest.permission.POST_NOTIFICATIONS)
                 }
@@ -190,7 +196,9 @@ fun HomeRoute(viewModel: HomeViewModel = viewModel()) {
 
     val onRequestSmsPermission: () -> Unit = {
         pendingEnable = false
-        permissionLauncher.launch(arrayOf(Manifest.permission.RECEIVE_SMS))
+        permissionLauncher.launch(
+            arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS),
+        )
     }
 
     val onRequestNotificationPermission: () -> Unit = {
@@ -234,6 +242,7 @@ fun HomeRoute(viewModel: HomeViewModel = viewModel()) {
         onRequestNotificationPermission = onRequestNotificationPermission,
         onOpenSmsSettings = { openAppDetails(context) },
         onOpenNotificationSettings = { openNotificationSettings(context) },
+        onOpenBackgroundSettings = { openBackgroundSettings(context) },
         onStopAlert = viewModel::stopAlert,
         onTestAlert = viewModel::testAlert,
     )
@@ -256,6 +265,7 @@ private fun HomeScreen(
     onRequestNotificationPermission: () -> Unit,
     onOpenSmsSettings: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
+    onOpenBackgroundSettings: () -> Unit,
     onStopAlert: () -> Unit,
     onTestAlert: () -> Unit,
 ) {
@@ -347,6 +357,7 @@ private fun HomeScreen(
                         onRequestNotificationPermission = onRequestNotificationPermission,
                         onOpenSmsSettings = onOpenSmsSettings,
                         onOpenNotificationSettings = onOpenNotificationSettings,
+                        onOpenBackgroundSettings = onOpenBackgroundSettings,
                     )
                 }
 
@@ -962,6 +973,7 @@ private fun PermissionCard(
     onRequestNotificationPermission: () -> Unit,
     onOpenSmsSettings: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
+    onOpenBackgroundSettings: () -> Unit,
 ) {
     GlassCard {
         SectionHeading(
@@ -969,8 +981,8 @@ private fun PermissionCard(
             subtitle = "用于后台监听短信与展示提醒通知",
         )
         PermissionRow(
-            title = "接收短信",
-            description = "用于监听新短信并匹配关键字",
+            title = "短信权限",
+            description = "用于接收并读取新短信，匹配关键字",
             granted = uiState.smsPermissionGranted,
             onRequest = onRequestSmsPermission,
             onOpenSettings = onOpenSmsSettings,
@@ -983,6 +995,8 @@ private fun PermissionCard(
             onRequest = onRequestNotificationPermission,
             onOpenSettings = onOpenNotificationSettings,
         )
+        HorizontalDivider(color = Color(0x12FFFFFF))
+        BackgroundSettingsRow(onOpenSettings = onOpenBackgroundSettings)
         if (uiState.guardEnabled && !uiState.notificationsGranted) {
             Surface(
                 color = MaterialTheme.colorScheme.errorContainer,
@@ -1254,6 +1268,20 @@ private fun FooterNotes() {
     }
 }
 
+@Composable
+private fun BackgroundSettingsRow(onOpenSettings: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(text = "后台运行", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = InkTextPrimary)
+            Spacer(Modifier.height(2.dp))
+            Text(text = "小米 / HyperOS 需开启自启动、省电策略设为无限制，否则短信广播可能被系统拦截", fontSize = 11.5.sp, color = InkTextSecondary)
+        }
+        TextButton(onClick = onOpenSettings, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+            Text(text = "去设置", style = MaterialTheme.typography.labelLarge, color = MintSoft)
+        }
+    }
+}
+
 private fun openAppDetails(context: Context) {
     try {
         context.startActivity(
@@ -1263,6 +1291,22 @@ private fun openAppDetails(context: Context) {
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     } catch (_: ActivityNotFoundException) {
+    }
+}
+
+private fun openBackgroundSettings(context: Context) {
+    val autostartIntent = Intent().setComponent(
+        ComponentName(
+            "com.miui.securitycenter",
+            "com.miui.permcenter.autostart.AutoStartManagementActivity",
+        ),
+    )
+    try {
+        context.startActivity(autostartIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: ActivityNotFoundException) {
+        openAppDetails(context)
+    } catch (_: SecurityException) {
+        openAppDetails(context)
     }
 }
 
