@@ -223,31 +223,51 @@ fun HomeRoute(viewModel: HomeViewModel = viewModel()) {
         }
     }
 
-    HomeScreen(
-        uiState = uiState,
-        keywordInput = keywordInput,
-        keywordError = keywordError,
-        permissionNotice = permissionNotice,
-        onKeywordInputChange = {
-            keywordInput = it.replace('\n', ' ').take(30)
-            keywordError = null
-        },
-        onAddKeyword = onAddKeyword,
-        onRemoveKeyword = viewModel::removeKeyword,
-        onGuardToggle = onGuardToggle,
-        onSoundToggle = viewModel::setSoundEnabled,
-        onVibrationToggle = viewModel::setVibrationEnabled,
-        onFlashToggle = viewModel::setFlashEnabled,
-        onScreenFlashToggle = viewModel::setScreenFlashEnabled,
-        onRequestSmsPermission = onRequestSmsPermission,
-        onRequestNotificationPermission = onRequestNotificationPermission,
-        onOpenSmsSettings = { openAppDetails(context) },
-        onOpenNotificationSettings = { openNotificationSettings(context) },
-        onOpenFullScreenSettings = { openFullScreenIntentSettings(context) },
-        onOpenBackgroundSettings = { openBackgroundSettings(context) },
-        onStopAlert = viewModel::stopAlert,
-        onTestAlert = viewModel::testAlert,
-    )
+    when {
+        !uiState.loaded -> {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(InkBackground),
+            )
+        }
+        !uiState.onboardingCompleted -> {
+            OnboardingScreen(
+                uiState = uiState,
+                onRefreshPermissions = viewModel::refreshPermissions,
+                onComplete = { viewModel.completeOnboarding() },
+                onSkip = { viewModel.completeOnboarding(enableGuard = false) },
+            )
+        }
+        else -> {
+            HomeScreen(
+                uiState = uiState,
+                keywordInput = keywordInput,
+                keywordError = keywordError,
+                permissionNotice = permissionNotice,
+                onKeywordInputChange = {
+                    keywordInput = it.replace('\n', ' ').take(30)
+                    keywordError = null
+                },
+                onAddKeyword = onAddKeyword,
+                onRemoveKeyword = viewModel::removeKeyword,
+                onGuardToggle = onGuardToggle,
+                onSoundToggle = viewModel::setSoundEnabled,
+                onVibrationToggle = viewModel::setVibrationEnabled,
+                onFlashToggle = viewModel::setFlashEnabled,
+                onScreenFlashToggle = viewModel::setScreenFlashEnabled,
+                onRequestSmsPermission = onRequestSmsPermission,
+                onRequestNotificationPermission = onRequestNotificationPermission,
+                onOpenSmsSettings = { openAppDetails(context) },
+                onOpenNotificationSettings = { openNotificationSettings(context) },
+                onOpenFullScreenSettings = { openFullScreenIntentSettings(context) },
+                onOpenBackgroundSettings = { openBackgroundSettings(context) },
+                onOpenOnboarding = viewModel::restartOnboarding,
+                onStopAlert = viewModel::stopAlert,
+                onTestAlert = viewModel::testAlert,
+            )
+        }
+    }
 }
 
 @Composable
@@ -270,6 +290,7 @@ private fun HomeScreen(
     onOpenNotificationSettings: () -> Unit,
     onOpenFullScreenSettings: () -> Unit,
     onOpenBackgroundSettings: () -> Unit,
+    onOpenOnboarding: () -> Unit,
     onStopAlert: () -> Unit,
     onTestAlert: () -> Unit,
 ) {
@@ -364,6 +385,7 @@ private fun HomeScreen(
                         onOpenNotificationSettings = onOpenNotificationSettings,
                         onOpenFullScreenSettings = onOpenFullScreenSettings,
                         onOpenBackgroundSettings = onOpenBackgroundSettings,
+                        onOpenOnboarding = onOpenOnboarding,
                     )
                 }
 
@@ -997,6 +1019,7 @@ private fun PermissionCard(
     onOpenNotificationSettings: () -> Unit,
     onOpenFullScreenSettings: () -> Unit,
     onOpenBackgroundSettings: () -> Unit,
+    onOpenOnboarding: () -> Unit,
 ) {
     GlassCard {
         SectionHeading(
@@ -1089,6 +1112,16 @@ private fun PermissionCard(
                 text = "提示：若系统不再弹出授权框，请点击“设置”手动开启短信权限。",
                 style = MaterialTheme.typography.bodySmall,
                 color = InkTextSecondary,
+            )
+        }
+        TextButton(
+            onClick = onOpenOnboarding,
+            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+        ) {
+            Text(
+                text = "重新运行启动引导",
+                style = MaterialTheme.typography.labelLarge,
+                color = MintSoft,
             )
         }
     }
@@ -1347,7 +1380,7 @@ private fun BackgroundSettingsRow(onOpenSettings: () -> Unit) {
     }
 }
 
-private fun openAppDetails(context: Context) {
+internal fun openAppDetails(context: Context) {
     try {
         context.startActivity(
             Intent(
@@ -1359,11 +1392,11 @@ private fun openAppDetails(context: Context) {
     }
 }
 
-private fun isXiaomiDevice(): Boolean =
+internal fun isXiaomiDevice(): Boolean =
     Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true) ||
         Build.BRAND.equals("Xiaomi", ignoreCase = true)
 
-private fun openMiuiPermissions(context: Context) {
+internal fun openMiuiPermissions(context: Context) {
     val intent = Intent()
         .setComponent(
             ComponentName(
@@ -1386,7 +1419,7 @@ private fun openBackgroundSettings(context: Context) {
     openAppDetails(context)
 }
 
-private fun openFullScreenIntentSettings(context: Context) {
+internal fun openFullScreenIntentSettings(context: Context) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
         try {
             context.startActivity(
@@ -1403,7 +1436,7 @@ private fun openFullScreenIntentSettings(context: Context) {
     openNotificationSettings(context)
 }
 
-private fun openNotificationSettings(context: Context) {
+internal fun openNotificationSettings(context: Context) {
     val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)

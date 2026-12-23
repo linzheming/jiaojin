@@ -21,6 +21,7 @@ data class GuardSettings(
     val guardEnabled: Boolean,
     val keywords: List<String>,
     val modes: AlertModes = AlertModes(),
+    val onboardingCompleted: Boolean = false,
 )
 
 class SettingsStore(context: Context) {
@@ -56,6 +57,10 @@ class SettingsStore(context: Context) {
         appContext.dataStore.edit { prefs -> prefs[GUARD_ENABLED] = enabled }
     }
 
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        appContext.dataStore.edit { prefs -> prefs[ONBOARDING_COMPLETED] = completed }
+    }
+
     suspend fun setSoundEnabled(enabled: Boolean) {
         appContext.dataStore.edit { prefs -> prefs[SOUND_ENABLED] = enabled }
     }
@@ -72,16 +77,20 @@ class SettingsStore(context: Context) {
         appContext.dataStore.edit { prefs -> prefs[SCREEN_FLASH_ENABLED] = enabled }
     }
 
-    private fun parseSettings(prefs: Preferences): GuardSettings = GuardSettings(
-        guardEnabled = prefs[GUARD_ENABLED] ?: false,
-        keywords = parseKeywords(prefs[KEYWORDS]),
-        modes = AlertModes(
-            sound = prefs[SOUND_ENABLED] ?: true,
-            vibration = prefs[VIBRATION_ENABLED] ?: true,
-            flash = prefs[FLASH_ENABLED] ?: true,
-            screenFlash = prefs[SCREEN_FLASH_ENABLED] ?: true,
-        ),
-    )
+    private fun parseSettings(prefs: Preferences): GuardSettings {
+        val guardEnabled = prefs[GUARD_ENABLED] ?: false
+        return GuardSettings(
+            guardEnabled = guardEnabled,
+            keywords = parseKeywords(prefs[KEYWORDS]),
+            modes = AlertModes(
+                sound = prefs[SOUND_ENABLED] ?: true,
+                vibration = prefs[VIBRATION_ENABLED] ?: true,
+                flash = prefs[FLASH_ENABLED] ?: true,
+                screenFlash = prefs[SCREEN_FLASH_ENABLED] ?: true,
+            ),
+            onboardingCompleted = prefs[ONBOARDING_COMPLETED] ?: guardEnabled,
+        )
+    }
 
     private fun parseKeywords(raw: String?): List<String> {
         if (raw == null) return DEFAULT_KEYWORDS
@@ -105,6 +114,7 @@ class SettingsStore(context: Context) {
         private const val KEYWORD_SEPARATOR = "\n"
         private val KEYWORDS = stringPreferencesKey("keywords")
         private val GUARD_ENABLED = booleanPreferencesKey("guard_enabled")
+        private val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         private val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
         private val VIBRATION_ENABLED = booleanPreferencesKey("vibration_enabled")
         private val FLASH_ENABLED = booleanPreferencesKey("flash_enabled")

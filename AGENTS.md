@@ -33,7 +33,7 @@
 - `alert/`：`AlarmPlayer`、`FlashPlayer`、`AlertStatus`、`AlertModes`。
 - `notification/AlertNotifier.kt`：通知渠道与通知构建。
 - `data/SettingsStore.kt`：DataStore 设置持久化。
-- `ui/`：Compose 首页、ViewModel 与深色主题。
+- `ui/`：Compose 首页、启动引导页（`OnboardingScreen.kt`）、ViewModel 与深色主题。
 - `service/BootReceiver.kt`：开机后恢复守护服务。
 
 ## 重要实现约束
@@ -42,7 +42,8 @@
   1. `SMS_RECEIVED` 高优先级清单广播（`SmsReceiver`）。
   2. `GuardService` 在具备 `READ_SMS` 时注册 `ContentObserver` 监听 `Telephony.Sms.CONTENT_URI` 兜底。
   3. `GuardService` 每 2 秒轮询收件箱并持久化 `_id`/`date` 基线（`guard_state` SharedPreferences），覆盖系统不派发 `ContentObserver` 通知与服务重启后补检；显式停止守护时清空基线。
-- 短信权限同时依赖 `RECEIVE_SMS` 和 `READ_SMS`，修改权限逻辑时需同步更新 `HomeViewModel`、`HomeScreen` 与 `AndroidManifest.xml`。
+- 短信权限同时依赖 `RECEIVE_SMS` 和 `READ_SMS`，修改权限逻辑时需同步更新 `HomeViewModel`、`HomeScreen`、`OnboardingScreen` 与 `AndroidManifest.xml`。
+- 首次启动引导完成状态持久化为 `onboarding_completed`（旧版本已有 `guard_enabled=true` 时视为已完成）；引导步骤与首页权限入口需保持同步，首页可重新运行引导。
 - 小米/HyperOS 上需要自启动并设置“省电策略 = 无限制”，否则后台进程可能被 Greezer 冻结，导致短信广播被拦截、`ContentObserver` 回调延迟到打开 App 后才执行。
 - 小米/HyperOS 上通知类号码（如交警、银行短号）的 `SMS_RECEIVED` 广播会被 `MIUIOP(10018)`（“其他权限 → 通知类短信”）拦截，AppOps 为 `ignore` 时系统日志会出现 `MIUILOG- Sms Filter packageName : ...`；需引导用户允许“通知类短信”，并保留收件箱轮询兜底。
 - 锁屏亮屏闪烁依赖 `USE_FULL_SCREEN_INTENT` 全屏通知；小米/HyperOS 还需允许“后台弹出界面”（`MIUIOP 10021`）和“锁屏显示”（`MIUIOP 10020`），否则会点亮屏幕但被锁屏覆盖或 Activity 启动被拒绝。

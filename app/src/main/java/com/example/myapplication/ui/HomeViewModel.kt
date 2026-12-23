@@ -37,6 +37,7 @@ data class HomeUiState(
     val notificationsGranted: Boolean = false,
     val fullScreenIntentGranted: Boolean = true,
     val loaded: Boolean = false,
+    val onboardingCompleted: Boolean = false,
 )
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
@@ -59,6 +60,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             notificationsGranted = permissionState.notificationsGranted,
             fullScreenIntentGranted = permissionState.fullScreenIntentGranted,
             loaded = true,
+            onboardingCompleted = settings.onboardingCompleted,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
@@ -101,6 +103,22 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             settingsStore.setGuardEnabled(false)
             GuardService.stopGuard(getApplication())
+        }
+    }
+
+    fun completeOnboarding(enableGuard: Boolean = true) {
+        viewModelScope.launch {
+            settingsStore.setOnboardingCompleted(true)
+            if (enableGuard) {
+                settingsStore.setGuardEnabled(true)
+                GuardService.startGuard(getApplication())
+            }
+        }
+    }
+
+    fun restartOnboarding() {
+        viewModelScope.launch {
+            settingsStore.setOnboardingCompleted(false)
         }
     }
 
