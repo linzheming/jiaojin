@@ -1035,14 +1035,21 @@ private fun PermissionCard(
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        if (uiState.alertModes.screenFlash && isXiaomiDevice()) {
+        if (isXiaomiDevice()) {
             val context = LocalContext.current
             Column {
                 Text(
-                    text = "小米 / HyperOS 还需允许“后台弹出界面”和“锁屏显示”，否则锁屏时可能只亮屏、不显示闪烁界面。",
+                    text = "小米 / HyperOS 请在小米权限管理的“其他权限”中允许“通知类短信”，否则交警、银行等通知类短信的到达广播会被系统拦截。",
                     style = MaterialTheme.typography.bodySmall,
                     color = InkTextSecondary,
                 )
+                if (uiState.alertModes.screenFlash) {
+                    Text(
+                        text = "锁屏闪烁还需允许“后台弹出界面”和“锁屏显示”，否则锁屏时可能只亮屏、不显示闪烁界面。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = InkTextSecondary,
+                    )
+                }
                 TextButton(
                     onClick = { openMiuiPermissions(context) },
                     contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),

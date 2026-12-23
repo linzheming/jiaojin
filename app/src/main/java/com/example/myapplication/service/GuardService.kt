@@ -27,6 +27,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -41,6 +43,7 @@ class GuardService : Service() {
     private var smsObserver: ContentObserver? = null
     private var smsObserverJob: Job? = null
     private var smsCheckJob: Job? = null
+    private var inboxPollJob: Job? = null
     private var lastSeenSmsId = -1L
     private var lastSeenSmsDate = 0L
     private var lastAlertSignature: String? = null
@@ -153,6 +156,7 @@ class GuardService : Service() {
         alertJob?.cancel()
         guarding = true
         startForeground(AlertNotifier.ID_GUARD, AlertNotifier.buildGuardNotification(this))
+        startSmsObserver()
         presentAlert(alert)
     }
 
@@ -204,6 +208,7 @@ class GuardService : Service() {
         flashPlayer.stop()
         unregisterScreenReceiver()
         stopSmsObserver()
+        clearInboxBaseline()
         AlertStatus.activeAlert.value = null
         AlertNotifier.cancelLowPriorityAlerts(this)
         guarding = false
@@ -250,7 +255,7 @@ class GuardService : Service() {
             return
         }
         smsObserverJob = serviceScope.launch {
-            val baseline = withContext(Dispatchers.IO) { queryLatestInboxSnapshot() }
+            val baseline = withContext(Dispatchers.IO) { loadInboxBaseline() }
             if (smsObserver != null) return@launch
             lastSeenSmsId = baseline.first
             lastSeenSmsDate = baseline.second
@@ -269,6 +274,7 @@ class GuardService : Service() {
             } catch (_: SecurityException) {
                 return@launch
             }
+            startInboxPolling()
             checkNewInboxMessages()
         }
     }
@@ -285,6 +291,44 @@ class GuardService : Service() {
         smsObserverJob = null
         smsCheckJob?.cancel()
         smsCheckJob = null
+        inboxPollJob?.cancel()
+        inboxPollJob = null
+    }
+
+    private fun startInboxPolling() {
+        if (inboxPollJob?.isActive == true) return
+        inboxPollJob = serviceScope.launch {
+            while (isActive) {
+                delay(INBOX_POLL_INTERVAL_MS)
+                checkNewInboxMessages()
+            }
+        }
+    }
+
+    private fun loadInboxBaseline(): Pair<Long, Long> {
+        val prefs = getSharedPreferences(STATE_PREFS_NAME, MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_BASELINE_INITIALIZED, false)) {
+            return prefs.getLong(KEY_LAST_SMS_ID, 0L) to prefs.getLong(KEY_LAST_SMS_DATE, 0L)
+        }
+        val snapshot = queryLatestInboxSnapshot()
+        saveInboxBaseline(snapshot.first, snapshot.second)
+        return snapshot
+    }
+
+    private fun saveInboxBaseline(id: Long, date: Long) {
+        getSharedPreferences(STATE_PREFS_NAME, MODE_PRIVATE).edit()
+            .putBoolean(KEY_BASELINE_INITIALIZED, true)
+            .putLong(KEY_LAST_SMS_ID, id)
+            .putLong(KEY_LAST_SMS_DATE, date)
+            .apply()
+    }
+
+    private fun clearInboxBaseline() {
+        getSharedPreferences(STATE_PREFS_NAME, MODE_PRIVATE).edit()
+            .remove(KEY_BASELINE_INITIALIZED)
+            .remove(KEY_LAST_SMS_ID)
+            .remove(KEY_LAST_SMS_DATE)
+            .apply()
     }
 
     private fun checkNewInboxMessages() {
@@ -296,6 +340,7 @@ class GuardService : Service() {
             if (rows.isEmpty()) return@launch
             lastSeenSmsId = maxOf(lastSeenSmsId, rows.maxOf { it.id })
             lastSeenSmsDate = maxOf(lastSeenSmsDate, rows.maxOf { it.date })
+            withContext(Dispatchers.IO) { saveInboxBaseline(lastSeenSmsId, lastSeenSmsDate) }
             val settings = settingsStore.snapshot()
             if (!settings.guardEnabled) return@launch
             rows.sortedWith(compareBy({ it.date }, { it.id })).forEach { row ->
@@ -371,8 +416,13 @@ class GuardService : Service() {
     )
 
     companion object {
-        private const val DUPLICATE_ALERT_WINDOW_MS = 3_000L
+        private const val DUPLICATE_ALERT_WINDOW_MS = 10_000L
         private const val MAX_INBOX_BATCH = 20
+        private const val INBOX_POLL_INTERVAL_MS = 2_000L
+        private const val STATE_PREFS_NAME = "guard_state"
+        private const val KEY_BASELINE_INITIALIZED = "inbox_baseline_initialized"
+        private const val KEY_LAST_SMS_ID = "last_seen_sms_id"
+        private const val KEY_LAST_SMS_DATE = "last_seen_sms_date"
         const val ACTION_START_GUARD = "com.example.myapplication.action.START_GUARD"
         const val ACTION_STOP_GUARD = "com.example.myapplication.action.STOP_GUARD"
         const val ACTION_TRIGGER_ALERT = "com.example.myapplication.action.TRIGGER_ALERT"

@@ -38,11 +38,13 @@
 
 ## 重要实现约束
 
-- 短信监听采用双重路径：
+- 短信监听采用多路径：
   1. `SMS_RECEIVED` 高优先级清单广播（`SmsReceiver`）。
   2. `GuardService` 在具备 `READ_SMS` 时注册 `ContentObserver` 监听 `Telephony.Sms.CONTENT_URI` 兜底。
+  3. `GuardService` 每 2 秒轮询收件箱并持久化 `_id`/`date` 基线（`guard_state` SharedPreferences），覆盖系统不派发 `ContentObserver` 通知与服务重启后补检；显式停止守护时清空基线。
 - 短信权限同时依赖 `RECEIVE_SMS` 和 `READ_SMS`，修改权限逻辑时需同步更新 `HomeViewModel`、`HomeScreen` 与 `AndroidManifest.xml`。
 - 小米/HyperOS 上需要自启动并设置“省电策略 = 无限制”，否则后台进程可能被 Greezer 冻结，导致短信广播被拦截、`ContentObserver` 回调延迟到打开 App 后才执行。
+- 小米/HyperOS 上通知类号码（如交警、银行短号）的 `SMS_RECEIVED` 广播会被 `MIUIOP(10018)`（“其他权限 → 通知类短信”）拦截，AppOps 为 `ignore` 时系统日志会出现 `MIUILOG- Sms Filter packageName : ...`；需引导用户允许“通知类短信”，并保留收件箱轮询兜底。
 - 锁屏亮屏闪烁依赖 `USE_FULL_SCREEN_INTENT` 全屏通知；小米/HyperOS 还需允许“后台弹出界面”（`MIUIOP 10021`）和“锁屏显示”（`MIUIOP 10020`），否则会点亮屏幕但被锁屏覆盖或 Activity 启动被拒绝。
 - 兜底监听通过收件箱 `_id` 和 `date` 记录基线，新增检测条件为 `_id > ? OR date > ?`，避免删除短信后 `_id` 复用造成漏检；修改查询逻辑时注意保留该行为。
 - `GuardService` 使用 `foregroundServiceType="specialUse"`，通知 ID 约定：`1001` 守护常驻通知、`1002` 提醒通知、`1003` 降级通知。
