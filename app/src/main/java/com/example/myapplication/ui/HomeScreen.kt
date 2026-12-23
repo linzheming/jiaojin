@@ -260,6 +260,7 @@ fun HomeRoute(viewModel: HomeViewModel = viewModel()) {
                 onRequestNotificationPermission = onRequestNotificationPermission,
                 onOpenSmsSettings = { openAppDetails(context) },
                 onOpenNotificationSettings = { openNotificationSettings(context) },
+                onOpenNotificationListenerSettings = { openNotificationListenerSettings(context) },
                 onOpenFullScreenSettings = { openFullScreenIntentSettings(context) },
                 onOpenBackgroundSettings = { openBackgroundSettings(context) },
                 onOpenOnboarding = viewModel::restartOnboarding,
@@ -288,6 +289,7 @@ private fun HomeScreen(
     onRequestNotificationPermission: () -> Unit,
     onOpenSmsSettings: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
+    onOpenNotificationListenerSettings: () -> Unit,
     onOpenFullScreenSettings: () -> Unit,
     onOpenBackgroundSettings: () -> Unit,
     onOpenOnboarding: () -> Unit,
@@ -383,6 +385,7 @@ private fun HomeScreen(
                         onRequestNotificationPermission = onRequestNotificationPermission,
                         onOpenSmsSettings = onOpenSmsSettings,
                         onOpenNotificationSettings = onOpenNotificationSettings,
+                        onOpenNotificationListenerSettings = onOpenNotificationListenerSettings,
                         onOpenFullScreenSettings = onOpenFullScreenSettings,
                         onOpenBackgroundSettings = onOpenBackgroundSettings,
                         onOpenOnboarding = onOpenOnboarding,
@@ -443,7 +446,7 @@ private fun AppHeader(uiState: HomeUiState) {
             )
             Spacer(Modifier.height(3.dp))
             Text(
-                text = "关键字短信 · 即时提醒",
+                text = "短信 / 通知 · 即时提醒",
                 fontSize = 11.5.sp,
                 letterSpacing = 0.5.sp,
                 color = InkTextSecondary,
@@ -560,8 +563,8 @@ private fun ActiveAlertCard(alert: ActiveAlert, onStop: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     AlertMetaRow(
-                        label = "发送号码",
-                        value = alert.sender.ifBlank { "未知号码" },
+                        label = "提醒来源",
+                        value = alert.sender.ifBlank { "未知来源" },
                     )
                     if (alert.matchedKeywords.isNotEmpty()) {
                         AlertMetaRow(
@@ -629,7 +632,7 @@ private fun GuardHero(
         else -> "未开启"
     }
     val ringCaption = when {
-        running -> "短信守护运行中"
+        running -> "短信与通知守护中"
         uiState.guardEnabled -> "正在尝试恢复守护"
         else -> "点击圆环开启守护"
     }
@@ -1017,6 +1020,7 @@ private fun PermissionCard(
     onRequestNotificationPermission: () -> Unit,
     onOpenSmsSettings: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
+    onOpenNotificationListenerSettings: () -> Unit,
     onOpenFullScreenSettings: () -> Unit,
     onOpenBackgroundSettings: () -> Unit,
     onOpenOnboarding: () -> Unit,
@@ -1024,7 +1028,7 @@ private fun PermissionCard(
     GlassCard {
         SectionHeading(
             title = "权限",
-            subtitle = "用于后台监听短信与展示提醒通知",
+            subtitle = "用于后台监听短信/通知与展示提醒通知",
         )
         PermissionRow(
             title = "短信权限",
@@ -1043,8 +1047,17 @@ private fun PermissionCard(
         )
         HorizontalDivider(color = Color(0x12FFFFFF))
         PermissionRow(
+            title = "交管12123 通知（可选）",
+            description = "开启通知使用权后，可读取交管12123通知作为补充提醒通道",
+            granted = uiState.notificationListenerGranted,
+            optional = true,
+            onRequest = onOpenNotificationListenerSettings,
+            onOpenSettings = onOpenNotificationListenerSettings,
+        )
+        HorizontalDivider(color = Color(0x12FFFFFF))
+        PermissionRow(
             title = "锁屏亮屏",
-            description = "锁屏收到短信时点亮屏幕并闪烁提醒（全屏通知）",
+            description = "锁屏收到短信或通知时点亮屏幕并闪烁提醒（全屏通知）",
             granted = uiState.fullScreenIntentGranted,
             onRequest = onOpenFullScreenSettings,
             onOpenSettings = onOpenFullScreenSettings,
@@ -1132,6 +1145,7 @@ private fun PermissionRow(
     title: String,
     description: String,
     granted: Boolean,
+    optional: Boolean = false,
     onRequest: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -1160,6 +1174,13 @@ private fun PermissionRow(
                     containerColor = Mint.copy(alpha = 0.10f),
                     borderColor = Mint.copy(alpha = 0.24f),
                 )
+            } else if (optional) {
+                StatusPill(
+                    text = "未开启",
+                    contentColor = InkTextSecondary,
+                    containerColor = Color(0x0DFFFFFF),
+                    borderColor = Color(0x26FFFFFF),
+                )
             } else {
                 StatusPill(
                     text = "未授权",
@@ -1184,7 +1205,7 @@ private fun PermissionRow(
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
                 Text(
-                    text = "授权",
+                    text = if (optional) "去开启" else "授权",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                 )
@@ -1217,7 +1238,7 @@ private fun KeywordCard(
         SectionHeading(
             title = "提醒关键字",
             hint = "命中任意一个即提醒",
-            subtitle = "短信内容包含任意一个关键字就会触发提醒，不区分英文大小写。",
+            subtitle = "短信或交管12123通知内容包含任意一个关键字就会触发提醒，不区分英文大小写。",
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1349,7 +1370,7 @@ private fun FooterNotes() {
         Text(
             text = "开启守护后会保留一条低优先级常驻通知，这是系统要求在后台持续监听的方式。\n" +
                 "部分手机系统会限制后台服务，若提醒失效，请在系统设置中允许自启动并关闭省电限制。\n" +
-                "短信内容只用于本次提醒，不会保存或上传。",
+                "短信与交管12123通知内容只用于本次提醒，不会保存或上传。",
             fontSize = 11.5.sp,
             lineHeight = 18.sp,
             color = InkTextTertiary.copy(alpha = 0.9f),
@@ -1372,7 +1393,7 @@ private fun BackgroundSettingsRow(onOpenSettings: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(text = "后台运行", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = InkTextPrimary)
             Spacer(Modifier.height(2.dp))
-            Text(text = "小米 / HyperOS 请在应用信息中开启自启动并将省电策略设为无限制，否则短信广播可能被系统拦截", fontSize = 11.5.sp, color = InkTextSecondary)
+            Text(text = "小米 / HyperOS 请在应用信息中开启自启动并将省电策略设为无限制，否则短信或通知可能被系统拦截", fontSize = 11.5.sp, color = InkTextSecondary)
         }
         TextButton(onClick = onOpenSettings, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
             Text(text = "去设置", style = MaterialTheme.typography.labelLarge, color = MintSoft)
@@ -1449,6 +1470,19 @@ internal fun openNotificationSettings(context: Context) {
     try {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: ActivityNotFoundException) {
+        openAppDetails(context)
+    }
+}
+
+internal fun openNotificationListenerSettings(context: Context) {
+    try {
+        context.startActivity(
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    } catch (_: ActivityNotFoundException) {
+        openAppDetails(context)
+    } catch (_: SecurityException) {
         openAppDetails(context)
     }
 }

@@ -25,6 +25,7 @@ data class PermissionState(
     val smsGranted: Boolean = false,
     val notificationsGranted: Boolean = false,
     val fullScreenIntentGranted: Boolean = true,
+    val notificationListenerGranted: Boolean = false,
 )
 
 data class HomeUiState(
@@ -36,6 +37,7 @@ data class HomeUiState(
     val smsPermissionGranted: Boolean = false,
     val notificationsGranted: Boolean = false,
     val fullScreenIntentGranted: Boolean = true,
+    val notificationListenerGranted: Boolean = false,
     val loaded: Boolean = false,
     val onboardingCompleted: Boolean = false,
 )
@@ -59,6 +61,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             smsPermissionGranted = permissionState.smsGranted,
             notificationsGranted = permissionState.notificationsGranted,
             fullScreenIntentGranted = permissionState.fullScreenIntentGranted,
+            notificationListenerGranted = permissionState.notificationListenerGranted,
             loaded = true,
             onboardingCompleted = settings.onboardingCompleted,
         )
@@ -151,10 +154,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             true
         }
+        val notificationListenerGranted =
+            NotificationManagerCompat.getEnabledListenerPackages(app).contains(app.packageName)
         return PermissionState(
             smsGranted = smsGranted,
             notificationsGranted = notificationsGranted,
             fullScreenIntentGranted = fullScreenIntentGranted,
+            notificationListenerGranted = notificationListenerGranted,
         )
     }
 }

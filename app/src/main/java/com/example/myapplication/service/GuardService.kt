@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import com.example.myapplication.R
 import com.example.myapplication.alert.ActiveAlert
 import com.example.myapplication.alert.AlarmPlayer
+import com.example.myapplication.alert.AlertDeduplicator
 import com.example.myapplication.alert.AlertModes
 import com.example.myapplication.alert.AlertStatus
 import com.example.myapplication.alert.FlashPlayer
@@ -46,8 +47,7 @@ class GuardService : Service() {
     private var inboxPollJob: Job? = null
     private var lastSeenSmsId = -1L
     private var lastSeenSmsDate = 0L
-    private var lastAlertSignature: String? = null
-    private var lastAlertAt = 0L
+    private val alertDeduplicator = AlertDeduplicator(DUPLICATE_ALERT_WINDOW_MS)
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -144,9 +144,7 @@ class GuardService : Service() {
     private fun triggerAlert(sender: String, body: String, matchedKeywords: List<String>) {
         val signature = "$sender|$body"
         val now = System.currentTimeMillis()
-        if (signature == lastAlertSignature && now - lastAlertAt < DUPLICATE_ALERT_WINDOW_MS) return
-        lastAlertSignature = signature
-        lastAlertAt = now
+        if (!alertDeduplicator.shouldTrigger(signature, now)) return
         val alert = ActiveAlert(
             sender = sender,
             body = body,

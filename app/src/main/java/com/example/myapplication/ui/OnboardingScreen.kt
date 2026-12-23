@@ -75,6 +75,7 @@ private enum class OnboardingStep {
     Sms,
     Notification,
     FullScreen,
+    AppNotification,
     Background,
     XiaomiPermissions,
     Ready,
@@ -96,6 +97,7 @@ internal fun OnboardingScreen(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 add(OnboardingStep.FullScreen)
             }
+            add(OnboardingStep.AppNotification)
             add(OnboardingStep.Background)
             if (isXiaomiDevice()) {
                 add(OnboardingStep.XiaomiPermissions)
@@ -130,6 +132,7 @@ internal fun OnboardingScreen(
             !notificationsGranted -> goToStep(OnboardingStep.Notification)
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
                 !uiState.fullScreenIntentGranted -> goToStep(OnboardingStep.FullScreen)
+            !uiState.notificationListenerGranted -> goToStep(OnboardingStep.AppNotification)
             else -> goToStep(OnboardingStep.Background)
         }
     }
@@ -327,6 +330,12 @@ internal fun OnboardingScreen(
                             onSkipForNow = ::advance,
                             onNext = ::advance,
                         )
+                        OnboardingStep.AppNotification -> AppNotificationStep(
+                            granted = uiState.notificationListenerGranted,
+                            onOpenSettings = { openNotificationListenerSettings(context) },
+                            onSkipForNow = ::advance,
+                            onNext = ::advance,
+                        )
                         OnboardingStep.Background -> BackgroundStep(
                             xiaomi = isXiaomiDevice(),
                             onOpenSettings = { openAppDetails(context) },
@@ -448,7 +457,7 @@ private fun WelcomeStep(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "收到挪车、违停等关键词短信时，立即响铃、震动、闪光并亮屏提醒。",
+            text = "收到挪车、违停等关键词短信或交管12123通知时，立即响铃、震动、闪光并亮屏提醒。",
             style = MaterialTheme.typography.bodyMedium,
             color = InkTextSecondary,
             textAlign = TextAlign.Center,
@@ -464,12 +473,13 @@ private fun WelcomeStep(
             )
             SetupBullet(index = "1", text = "短信与通知权限：点击后弹出系统授权框")
             SetupBullet(index = "2", text = "锁屏亮屏提醒：允许全屏通知")
-            SetupBullet(index = "3", text = "后台运行与小米特殊权限：按提示开启")
-            SetupBullet(index = "4", text = "完成后自动开启守护")
+            SetupBullet(index = "3", text = "交管12123 通知监听（可选）：补充通知提醒通道")
+            SetupBullet(index = "4", text = "后台运行与小米特殊权限：按提示开启")
+            SetupBullet(index = "5", text = "完成后自动开启守护")
         }
         Spacer(Modifier.height(14.dp))
         Text(
-            text = "短信内容仅在本机匹配，不会保存或上传。",
+            text = "短信与通知内容仅在本机匹配，不会保存或上传。",
             style = MaterialTheme.typography.bodySmall,
             color = InkTextTertiary,
             textAlign = TextAlign.Center,
@@ -535,7 +545,7 @@ private fun NotificationStep(
         iconRes = R.drawable.ic_stat_alert,
         eyebrow = "权限设置 · 2",
         title = "允许发送通知",
-        description = "用于显示守护中的常驻通知、收到短信时的高优先级提醒通知，以及通知栏里的“停止提醒”按钮。",
+        description = "用于显示守护中的常驻通知、收到短信或交管12123通知时的高优先级提醒通知，以及通知栏里的“停止提醒”按钮。",
     ) {
         OnboardingStatusRow(
             title = "通知权限",
@@ -588,6 +598,40 @@ private fun FullScreenStep(
 }
 
 @Composable
+private fun AppNotificationStep(
+    granted: Boolean,
+    onOpenSettings: () -> Unit,
+    onSkipForNow: () -> Unit,
+    onNext: () -> Unit,
+) {
+    OnboardingStepCard(
+        iconRes = R.drawable.ic_stat_alert,
+        eyebrow = "可选增强 · 通知监听",
+        title = "读取交管12123通知",
+        description = "交管12123 的挪车/违停通知有时比短信更快。开启系统“通知使用权”后，应用可读取交管12123通知并复用同一套关键字提醒；不开启仍可正常使用短信提醒。",
+    ) {
+        OnboardingStatusRow(
+            title = "交管12123 通知读取（可选）",
+            granted = granted,
+            grantedText = "已开启",
+            pendingText = "未开启",
+            optional = true,
+        )
+        if (granted) {
+            OnboardingPrimaryButton(text = "下一步", onClick = onNext)
+        } else {
+            OnboardingPrimaryButton(text = "去开启通知使用权", onClick = onOpenSettings)
+            OnboardingTextButton(text = "暂不开通，继续", onClick = onSkipForNow)
+            Text(
+                text = "在系统“通知使用权”页面找到“挪车提醒”并允许，返回后本页会自动更新状态。",
+                style = MaterialTheme.typography.bodySmall,
+                color = InkTextTertiary,
+            )
+        }
+    }
+}
+
+@Composable
 private fun BackgroundStep(
     xiaomi: Boolean,
     onOpenSettings: () -> Unit,
@@ -598,7 +642,7 @@ private fun BackgroundStep(
         eyebrow = "后台设置",
         title = "允许后台运行",
         description = if (xiaomi) {
-            "小米 / HyperOS 会冻结后台应用。请打开应用信息，开启“自启动”，并将“省电策略”设为“无限制”，否则可能收不到短信或延迟提醒。"
+            "小米 / HyperOS 会冻结后台应用。请打开应用信息，开启“自启动”，并将“省电策略”设为“无限制”，否则可能收不到短信或通知、延迟提醒。"
         } else {
             "部分系统会限制后台运行。请打开应用信息，允许后台活动并关闭电池优化，避免提醒延迟。"
         },
@@ -681,7 +725,7 @@ private fun ReadyStep(
         iconRes = R.drawable.ic_brand_logo,
         eyebrow = "最后一步",
         title = "设置完成",
-        description = "点击完成后将自动开启后台守护。之后收到包含关键字的短信，会立即通过已选方式提醒你。",
+        description = "点击完成后将自动开启后台守护。之后收到包含关键字的短信或交管12123通知，会立即通过已选方式提醒你。",
     ) {
         Column(
             modifier = Modifier
@@ -705,6 +749,12 @@ private fun ReadyStep(
                 title = "锁屏亮屏",
                 granted = uiState.fullScreenIntentGranted,
             )
+            HorizontalDivider(color = Color(0x12FFFFFF))
+            OnboardingSummaryRow(
+                title = "交管12123 通知（可选）",
+                granted = uiState.notificationListenerGranted,
+                optional = true,
+            )
         }
         if (!uiState.smsPermissionGranted) {
             OnboardingNotice("尚未授予短信权限，需要先授权才能开启守护。")
@@ -724,6 +774,13 @@ private fun ReadyStep(
                     text = "全屏通知未允许：锁屏提醒将降级为普通高优先级通知。",
                     style = MaterialTheme.typography.bodySmall,
                     color = AmberWarning,
+                )
+            }
+            if (!uiState.notificationListenerGranted) {
+                Text(
+                    text = "交管12123 通知监听未开启：短信提醒不受影响，可稍后在首页开启。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkTextTertiary,
                 )
             }
             notice?.let { OnboardingNotice(it) }
@@ -894,6 +951,7 @@ private fun OnboardingStatusRow(
     granted: Boolean,
     grantedText: String,
     pendingText: String,
+    optional: Boolean = false,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -908,20 +966,37 @@ private fun OnboardingStatusRow(
         )
         OnboardingPill(
             text = if (granted) grantedText else pendingText,
-            contentColor = if (granted) Mint else Color(0xFFFF9E95),
-            containerColor = if (granted) Mint.copy(alpha = 0.10f) else Color(0xFFFF5A4F).copy(alpha = 0.12f),
-            borderColor = if (granted) Mint.copy(alpha = 0.24f) else Color(0xFFFF5A4F).copy(alpha = 0.28f),
+            contentColor = when {
+                granted -> Mint
+                optional -> InkTextSecondary
+                else -> Color(0xFFFF9E95)
+            },
+            containerColor = when {
+                granted -> Mint.copy(alpha = 0.10f)
+                optional -> Color(0x0DFFFFFF)
+                else -> Color(0xFFFF5A4F).copy(alpha = 0.12f)
+            },
+            borderColor = when {
+                granted -> Mint.copy(alpha = 0.24f)
+                optional -> Color(0x26FFFFFF)
+                else -> Color(0xFFFF5A4F).copy(alpha = 0.28f)
+            },
         )
     }
 }
 
 @Composable
-private fun OnboardingSummaryRow(title: String, granted: Boolean) {
+private fun OnboardingSummaryRow(
+    title: String,
+    granted: Boolean,
+    optional: Boolean = false,
+) {
     OnboardingStatusRow(
         title = title,
         granted = granted,
         grantedText = "已开启",
         pendingText = "未开启",
+        optional = optional,
     )
 }
 

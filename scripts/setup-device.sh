@@ -30,6 +30,10 @@ adb shell pm grant "$PACKAGE" android.permission.RECEIVE_SMS
 adb shell pm grant "$PACKAGE" android.permission.READ_SMS
 adb shell pm grant "$PACKAGE" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 
+echo "==> 配置交管12123 通知监听（可选通道）"
+adb shell cmd notification allow_listener \
+  "$PACKAGE/$PACKAGE.notification.CarNotificationListenerService" 2>/dev/null || true
+
 echo "==> 配置全屏通知与小米权限"
 adb shell appops set --uid "$PACKAGE" USE_FULL_SCREEN_INTENT allow 2>/dev/null || true
 # 小米 / HyperOS AppOps：10008 自启动，10018 通知类短信，10020 锁屏显示，10021 后台弹出界面
@@ -45,7 +49,7 @@ for op in USE_FULL_SCREEN_INTENT 10008 10018 10020 10021; do
 done
 adb shell "dumpsys package $PACKAGE | grep -E '(RECEIVE_SMS|READ_SMS|POST_NOTIFICATIONS): granted=true'" || true
 echo
-echo "已自动完成：安装、运行时权限、全屏通知、自启动、通知类短信、锁屏显示、后台弹出界面。"
+echo "已自动完成：安装、运行时权限、交管12123 通知监听（如系统支持）、全屏通知、自启动、通知类短信、锁屏显示、后台弹出界面。"
 echo "小米 / HyperOS 还差最后一步（系统未开放命令行写入）："
 echo "  请在手机“应用信息 → 省电策略”中选择“无限制”。"
 echo "可执行以下命令直接打开应用信息页："

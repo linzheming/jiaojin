@@ -1,19 +1,19 @@
 <resources>
     <string name="app_name">挪车提醒</string>
 
-    <string name="channel_guard_name">短信守护</string>
+    <string name="channel_guard_name">挪车提醒守护</string>
     <string name="channel_guard_description">开启守护后常驻显示的低优先级通知</string>
-    <string name="channel_alert_name">短信提醒</string>
-    <string name="channel_alert_description">收到含关键字的短信时显示的高优先级提醒</string>
-    <string name="channel_fallback_name">短信提醒（备用）</string>
+    <string name="channel_alert_name">挪车提醒</string>
+    <string name="channel_alert_description">收到含关键字的短信或交管12123通知时显示的高优先级提醒</string>
+    <string name="channel_fallback_name">挪车提醒（备用）</string>
     <string name="channel_fallback_description">守护服务未运行时的一次性提示</string>
 
-    <string name="guard_notification_title">短信提醒守护中</string>
-    <string name="guard_notification_text">收到含关键字的短信时将按设定方式提醒</string>
-    <string name="alert_notification_title">短信提醒 · %1$s</string>
+    <string name="guard_notification_title">挪车提醒守护中</string>
+    <string name="guard_notification_text">收到含关键字的短信或通知时将按设定方式提醒</string>
+    <string name="alert_notification_title">挪车提醒 · %1$s</string>
     <string name="alert_notification_hint">按电源键或点击停止</string>
-    <string name="alert_notification_unknown_sender">未知号码</string>
-    <string name="fallback_notification_title">短信提醒（守护未运行）</string>
+    <string name="alert_notification_unknown_sender">未知来源</string>
+    <string name="fallback_notification_title">挪车提醒（守护未运行）</string>
     <string name="fallback_notification_text">来自 %1$s：%2$s</string>
     <string name="action_stop_alert">停止提醒</string>
     <string name="action_open_app">打开应用</string>
