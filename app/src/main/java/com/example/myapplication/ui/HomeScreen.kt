@@ -1339,7 +1339,7 @@ private fun BackgroundSettingsRow(onOpenSettings: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(text = "后台运行", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = InkTextPrimary)
             Spacer(Modifier.height(2.dp))
-            Text(text = "小米 / HyperOS 需开启自启动、省电策略设为无限制，否则短信广播可能被系统拦截", fontSize = 11.5.sp, color = InkTextSecondary)
+            Text(text = "小米 / HyperOS 请在应用信息中开启自启动并将省电策略设为无限制，否则短信广播可能被系统拦截", fontSize = 11.5.sp, color = InkTextSecondary)
         }
         TextButton(onClick = onOpenSettings, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
             Text(text = "去设置", style = MaterialTheme.typography.labelLarge, color = MintSoft)
@@ -1383,19 +1383,7 @@ private fun openMiuiPermissions(context: Context) {
 }
 
 private fun openBackgroundSettings(context: Context) {
-    val autostartIntent = Intent().setComponent(
-        ComponentName(
-            "com.miui.securitycenter",
-            "com.miui.permcenter.autostart.AutoStartManagementActivity",
-        ),
-    )
-    try {
-        context.startActivity(autostartIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: ActivityNotFoundException) {
-        openAppDetails(context)
-    } catch (_: SecurityException) {
-        openAppDetails(context)
-    }
+    openAppDetails(context)
 }
 
 private fun openFullScreenIntentSettings(context: Context) {

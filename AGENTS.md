@@ -22,7 +22,7 @@
 
 - 环境：AGP `9.5.0`，Kotlin `2.2.10`，`minSdk 24`，`compileSdk/targetSdk 37`。
 - Windows 下如 Git Bash 的 `./gradlew` 不可用，可用 `./gradlew.bat`。
-- 真机安装：`adb install -r app/build/outputs/apk/debug/app-debug.apk`。
+- 真机安装：`adb install -r app/build/outputs/apk/debug/app-debug.apk`；首次安装可用 `bash scripts/setup-device.sh` 自动安装并配置运行时权限、全屏通知与小米专用 AppOps（省电策略仍需手动设为“无限制”）。
 - 重装会清除动态授予的 `READ_SMS` 权限，需要重新在应用内授权或 `adb shell pm grant com.example.myapplication android.permission.READ_SMS`。
 
 ## 代码结构
